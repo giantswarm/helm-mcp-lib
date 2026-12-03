@@ -1,0 +1,14 @@
+image:
+  repository: gsoci.azurecr.io/giantswarm/mcp-server
+  tag: ""
+
+# -- Shared with the platform; the library reads `global.domain` and
+# `global.identity`.
+global: {}  # @schema type: object; additionalProperties: true
+
+# -- mcp-oauth settings; helm-mcp-lib fills in every key left out.
+oauth: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/oauth.schema.json; skipProperties: true
+
+# -- Helm adds every dependency's values under its name, a library's too,
+# so a closed schema has to allow the key. Nothing reads it.
+helm-mcp-lib: {}  # @schema skipProperties: true; additionalProperties: true

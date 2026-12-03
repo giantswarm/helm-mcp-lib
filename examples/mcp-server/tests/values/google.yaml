@@ -1,0 +1,9 @@
+oauth:
+  authorizationServer:
+    issuer: https://mcp.example.com/
+    upstream:
+      type: google
+      client:
+        id: mcp.apps.googleusercontent.com
+        secretKeyRef:
+          name: google

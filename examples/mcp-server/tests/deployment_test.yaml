@@ -1,0 +1,342 @@
+suite: oauth env, volume and mount
+templates:
+  - templates/deployment.yaml
+release:
+  name: r
+tests:
+  - it: defaults from global.identity and global.domain
+    values:
+      - values/platform.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: OAUTH_ISSUER
+              value: https://r-mcp-server.example.com
+            - name: OAUTH_TRUSTED_ISSUERS
+              value: '[{"acceptedTypHeaders":["","JWT"],"allowPrivateIPJWKSHosts":["dex.example.com"],"audiences":["mcp","kubernetes"],"caFile":"/etc/mcp-oauth/upstream-ca.crt","issuer":"https://dex.example.com","jwksURI":"https://dex.example.com/keys","openIDProvider":true}]'
+            - name: OAUTH_PROVIDER
+              value: dex
+            - name: OAUTH_DEX_ISSUER_URL
+              value: https://dex.example.com
+            - name: OAUTH_DEX_CLIENT_ID
+              value: mcp
+            - name: OAUTH_DEX_CLIENT_SECRET_FILE
+              value: /etc/mcp-oauth/upstream-client-secret
+            - name: OAUTH_DEX_CA_FILE
+              value: /etc/mcp-oauth/upstream-ca.crt
+            - name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
+              value: "true"
+            - name: OAUTH_STORAGE_BACKEND
+              value: memory
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: oauth
+              mountPath: /etc/mcp-oauth
+              readOnly: true
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: oauth
+              projected:
+                defaultMode: 0440
+                sources:
+                  - secret:
+                      name: idp-ca
+                      items:
+                        - key: ca.crt
+                          path: upstream-ca.crt
+                  - secret:
+                      name: idp
+                      items:
+                        - key: dex-client-secret
+                          path: upstream-client-secret
+
+  - it: every authorization server setting, with Valkey storage
+    values:
+      - values/full.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: OAUTH_ISSUER
+              value: https://mcp.example.com
+            - name: OAUTH_RESOURCE
+              value: https://mcp.example.com/mcp
+            - name: OAUTH_ADDITIONAL_RESOURCES
+              value: '[{"resource":"https://mcp.example.com/api/v1"}]'
+            - name: OAUTH_AUTHORIZATION_SERVERS
+              value: https://mcp.example.com
+            - name: OAUTH_TRUSTED_ISSUERS
+              value: '[{"audiences":["mcp"],"caFile":"/etc/mcp-oauth/trusted-issuer-0-ca.crt","issuer":"https://issuer.example.com","jwksURI":"https://issuer.example.com/jwks"}]'
+            - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
+              value: "true"
+            - name: OAUTH_PROVIDER
+              value: dex
+            - name: OAUTH_DEX_ISSUER_URL
+              value: https://dex.example.com
+            - name: OAUTH_DEX_CLIENT_ID
+              value: mcp
+            - name: OAUTH_DEX_CLIENT_SECRET_FILE
+              value: /etc/mcp-oauth/upstream-client-secret
+            - name: OAUTH_DEX_SCOPES
+              value: openid,profile,email,groups,offline_access
+            - name: OAUTH_DEX_CONNECTOR_ID
+              value: github
+            - name: OAUTH_DEX_CA_FILE
+              value: /etc/mcp-oauth/upstream-ca.crt
+            - name: OAUTH_INITIAL_ACCESS_TOKEN_FILE
+              value: /etc/mcp-oauth/initial-access-token
+            - name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
+              value: "false"
+            - name: OAUTH_ENABLE_INTROSPECTION_ENDPOINT
+              value: "true"
+            - name: OAUTH_ENABLE_USERINFO_ENDPOINT
+              value: "true"
+            - name: OAUTH_ENABLE_CLIENT_CONFIGURATION_ENDPOINT
+              value: "true"
+            - name: OAUTH_STORAGE_BACKEND
+              value: valkey
+            - name: OAUTH_VALKEY_ADDR
+              value: valkey.example.svc:6379
+            - name: OAUTH_VALKEY_TLS
+              value: "false"
+            - name: OAUTH_VALKEY_PASSWORD_FILE
+              value: /etc/mcp-oauth/valkey-password
+            - name: OAUTH_ENCRYPTION_KEY_FILE
+              value: /etc/mcp-oauth/encryption-key
+      - equal:
+          path: spec.template.spec.volumes[0].projected.sources
+          value:
+            - secret:
+                name: dex-ca
+                items:
+                  - key: bundle.pem
+                    path: upstream-ca.crt
+            - configMap:
+                name: issuer-ca
+                items:
+                  - key: ca.crt
+                    path: trusted-issuer-0-ca.crt
+            - secret:
+                name: dex-client
+                items:
+                  - key: secret
+                    path: upstream-client-secret
+            - secret:
+                name: registration
+                items:
+                  - key: token
+                    path: initial-access-token
+            - secret:
+                name: valkey
+                items:
+                  - key: password
+                    path: valkey-password
+            - secret:
+                name: storage-key
+                items:
+                  - key: key
+                    path: encryption-key
+
+  - it: google as the upstream provider
+    values:
+      - values/google.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: OAUTH_ISSUER
+              value: https://mcp.example.com/
+            - name: OAUTH_TRUSTED_ISSUERS
+              value: '[{"acceptedTypHeaders":["JWT"],"audiences":["mcp.apps.googleusercontent.com"],"issuer":"https://accounts.google.com","jwksURI":"https://www.googleapis.com/oauth2/v3/certs","openIDProvider":true}]'
+            - name: OAUTH_PROVIDER
+              value: google
+            - name: OAUTH_GOOGLE_CLIENT_ID
+              value: mcp.apps.googleusercontent.com
+            - name: OAUTH_GOOGLE_CLIENT_SECRET_FILE
+              value: /etc/mcp-oauth/upstream-client-secret
+            - name: OAUTH_GOOGLE_REDIRECT_URL
+              value: https://mcp.example.com/oauth/callback
+            - name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
+              value: "true"
+            - name: OAUTH_STORAGE_BACKEND
+              value: memory
+
+  - it: a resource server only reads no provider and mounts only trust anchors
+    values:
+      - values/resource-server.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: OAUTH_ISSUER
+              value: https://mcp.example.com
+            - name: OAUTH_AUTHORIZATION_SERVERS
+              value: https://issuer.example.com
+            - name: OAUTH_TRUSTED_ISSUERS
+              value: '[{"audiences":["https://mcp.example.com"],"caFile":"/etc/mcp-oauth/trusted-issuer-0-ca.crt","issuer":"https://issuer.example.com","jwksURI":"https://issuer.example.com/jwks"}]'
+            - name: OAUTH_ENABLE_AUTHORIZATION_SERVER
+              value: "false"
+      - equal:
+          path: spec.template.spec.volumes[0].projected.sources
+          value:
+            - secret:
+                name: issuer-ca
+                items:
+                  - key: ca.crt
+                    path: trusted-issuer-0-ca.crt
+
+  - it: renders nothing with oauth off
+    set:
+      oauth:
+        enabled: false
+    asserts:
+      - isNullOrEmpty:
+          path: spec.template.spec.containers[0].env
+      - isNullOrEmpty:
+          path: spec.template.spec.containers[0].volumeMounts
+      - isNullOrEmpty:
+          path: spec.template.spec.volumes
+
+  - it: requires an issuer
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.issuer is required (or set global.domain)
+
+  - it: requires the client secret
+    set:
+      oauth.authorizationServer:
+        issuer: https://mcp.example.com
+        upstream:
+          issuer: https://dex.example.com
+          client:
+            id: mcp
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.upstream.client.secretKeyRef.name (or global.identity.existingSecret) is required with oauth.authorizationServer.enabled
+
+  - it: requires an encryption key with Valkey
+    values:
+      - values/full.yaml
+    set:
+      oauth.authorizationServer.storage.encryptionKey.secretKeyRef.name: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "oauth.authorizationServer.storage.encryptionKey.secretKeyRef.name is required with storage type valkey: mcp-oauth stores tokens in Valkey only encrypted"
+
+  - it: requires a Valkey address
+    values:
+      - values/full.yaml
+    set:
+      oauth.authorizationServer.storage.valkey.address: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.storage.valkey.address is required with storage type valkey
+
+  - it: a resource server needs advertised authorization servers
+    values:
+      - values/resource-server.yaml
+    set:
+      oauth.resourceServer.authorizationServers: []
+    asserts:
+      - failedTemplate:
+          errorMessage: "oauth.authorizationServer.enabled false needs oauth.resourceServer.authorizationServers: MCP clients discover the authorization server from the protected resource metadata (RFC 9728), and this server then runs none"
+
+  - it: refuses Dex settings with google
+    set:
+      oauth.authorizationServer:
+        issuer: https://mcp.example.com
+        upstream:
+          type: google
+          connectorID: github
+          client:
+            id: mcp
+            secretKeyRef:
+              name: google
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.upstream.scopes and connectorID apply to dex only
+
+  - it: renders the defaults without an oauth key
+    values:
+      - values/platform.yaml
+    set:
+      oauth: null
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_STORAGE_BACKEND
+            value: memory
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
+            value: "true"
+
+  - it: a false value overrides a true default
+    values:
+      - values/platform.yaml
+    set:
+      oauth.authorizationServer.dynamicClientRegistration.enabled: false
+      oauth.authorizationServer.clientIDMetadataDocuments.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_ENABLE_DYNAMIC_CLIENT_REGISTRATION
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
+            value: "false"
+
+  - it: a nested override keeps its siblings' defaults
+    values:
+      - values/platform.yaml
+    set:
+      oauth.authorizationServer.storage:
+        type: valkey
+        valkey:
+          address: valkey:6379
+        encryptionKey:
+          secretKeyRef:
+            name: storage-key
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_VALKEY_TLS
+            value: "true"
+      - contains:
+          path: spec.template.spec.volumes[0].projected.sources
+          content:
+            secret:
+              name: storage-key
+              items:
+                - key: encryption-key
+                  path: encryption-key
+
+  - it: storage.valkey.tls false overrides the true default
+    values:
+      - values/full.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_VALKEY_TLS
+            value: "false"
+
+  - it: an empty string overrides a non-empty default
+    values:
+      - values/platform.yaml
+    set:
+      oauth.authorizationServer.upstream.client.secretKeyRef:
+        name: client
+        key: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.upstream.client.secretKeyRef.key is required with its name

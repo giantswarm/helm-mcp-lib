@@ -1,0 +1,10 @@
+apiVersion: v2
+name: mcp-server
+description: Example MCP server chart that renders its OAuth setup with helm-mcp-lib.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+dependencies:
+  - name: helm-mcp-lib
+    version: ">= 0.0.0-0"
+    repository: file://../../helm/helm-mcp-lib
