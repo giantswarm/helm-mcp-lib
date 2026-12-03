@@ -1,9 +1,9 @@
 ##@ Library
 
 # The library chart renders nothing itself: its templates are tested through
-# the example charts that depend on it.
+# the example charts that depend on it, and through mcp-oauth's loaders.
 
-.PHONY: helm-test-examples schema-examples
+.PHONY: helm-test-examples roundtrip-test schema-examples
 
 helm-test: helm-test-examples
 
@@ -13,6 +13,11 @@ helm-test-examples: install-helm-unittest ## Run the example charts' unit tests.
 		helm dependency update "$$c" >/dev/null || exit 1; \
 		helm unittest -f 'tests/*_test.yaml' --with-subchart=false "$$c" || exit 1; \
 	done
+
+roundtrip-test: ## Load the example chart's rendered environment with mcp-oauth's oauthconfig.SettingsFromEnv.
+	cd test && go test ./...
+
+test: roundtrip-test
 
 schema-examples: ## Regenerate the example charts' values.schema.json (helm-values-schema-json, schemalint).
 	@for c in examples/*/; do \

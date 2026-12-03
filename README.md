@@ -1,93 +1,69 @@
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/giantswarm/helm-mcp-lib/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/giantswarm/helm-mcp-lib/tree/main)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/giantswarm/helm-mcp-lib/badge)](https://securityscorecards.dev/viewer/?uri=github.com/giantswarm/helm-mcp-lib)
 
-[Guide about how to manage an app on Giant Swarm](https://handbook.giantswarm.io/docs/dev-and-releng/app-developer-processes/adding_app_to_appcatalog/)
+# helm-mcp-lib
 
-## Creating a repository from this template
+A [library Helm chart](https://helm.sh/docs/topics/library_charts/) with the setup
+every Giant Swarm MCP server chart repeats. It renders no resources on its own: a
+server's chart depends on it and calls its named templates.
 
-A repository is created from this template by the repository set-up engine (`devctl`), which replaces the
-placeholders below, renames the chart directory `helm/helm-mcp-lib` and pushes the result as the first commit. When
-copying by hand, rename the chart directory and replace them yourself
-(`devctl replace -i 'helm-mcp-lib' <name> --ignore '.git/**' '**'`, likewise for the other two).
+It renders [mcp-oauth](https://github.com/giantswarm/mcp-oauth)'s configuration: one
+`oauth:` values block, in the shape mcp-oauth documents in
+[Values shape for charts](https://github.com/giantswarm/mcp-oauth/blob/main/docs/configuration.md#values-shape-for-charts),
+becomes the `OAUTH_*` environment variables `oauthconfig.SettingsFromEnv` reads, and
+every secret becomes a file the container reads through an `OAUTH_*_FILE` variable.
 
-| Placeholder | Where | Replaced with |
-|---|---|---|
-| `helm-mcp-lib` | the chart directory `helm/helm-mcp-lib`, `Chart.yaml`, `values.yaml`, `.abs/main.yaml`, `CHANGELOG.md`, this README | the repository name |
-| `bumblebee` | the `io.giantswarm.application.team` annotation in `Chart.yaml` | the owning team's short name, e.g. `shield` for team-shield |
-| `https://github.com/giantswarm/helm-mcp-lib` | this README | the upstream Helm repository the chart is based on |
+## Usage
 
-The tokens are braced, unlike `REPOSITORY_NAME` in the Go service template: a Go module path may not contain
-braces, so that template's token is brace-less. The engine's replacement pass handles both forms, so a repository
-is created from either template the same way; only when copying by hand does the pattern differ (`helm-mcp-lib`
-here, `REPOSITORY_NAME` there).
+Depend on the library:
 
-The chart ships with the default Giant Swarm icon (`https://s.giantswarm.io/app-icons/giantswarm/1/light.svg`),
-so that the first build passes the icon checks. It is a default, not a placeholder: replace it with the app's
-own icon by adding it to [web-assets](https://github.com/giantswarm/web-assets) and setting the final URL as
-`icon` in `Chart.yaml`.
+```yaml
+# Chart.yaml
+dependencies:
+  - name: helm-mcp-lib
+    version: 0.1.0
+    repository: oci://gsoci.azurecr.io/charts/giantswarm
+```
 
-Remove this section from the README of the created repository.
-
-# helm-mcp-lib chart
-
-Giant Swarm offers a helm-mcp-lib App which can be installed in workload clusters.
-Here, we define the helm-mcp-lib chart with its templates and default configuration.
-
-**What is this app?**
-
-**Why did we add it?**
-
-**Who can use it?**
-
-## Installing
-
-There are several ways to install this app onto a workload cluster.
-
-- [Using GitOps to instantiate the App](https://docs.giantswarm.io/tutorials/continuous-deployment/apps/add-appcr/)
-- By creating an [App resource](https://docs.giantswarm.io/reference/platform-api/crd/apps.application.giantswarm.io) using the platform API as explained in [Getting started with App Platform](https://docs.giantswarm.io/tutorials/fleet-management/app-platform/).
-
-## Configuring
-
-### values.yaml
-
-**This is an example of a values file you could upload using our web interface.**
+The templates read `.Values.oauth` and fill every key left out with the library's
+defaults, which the schema documents. Declare the block in `values.yaml` with the
+library's schema at the same version, so `helm schema` bundles it into the chart's
+`values.schema.json`. Helm adds every dependency's values under its name, a library's
+too, so a closed schema also has to allow `helm-mcp-lib`:
 
 ```yaml
 # values.yaml
+oauth: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/v0.1.0/helm/helm-mcp-lib/schemas/oauth.schema.json; skipProperties: true
 
+helm-mcp-lib: {}  # @schema skipProperties: true; additionalProperties: true
 ```
 
-### Sample App CR and ConfigMap for the management cluster
-
-If you have access to the Kubernetes API on the management cluster, you could create the App CR and ConfigMap directly.
-
-Here is an example that would install the app to workload cluster `abc12`:
+Call the templates in the server's Deployment, with the root context:
 
 ```yaml
-# appCR.yaml
-
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: server
+          env:
+            {{- include "helm-mcp-lib.oauth.env" . | nindent 12 }}
+          volumeMounts:
+            {{- include "helm-mcp-lib.oauth.volumeMounts" . | nindent 12 }}
+      volumes:
+        {{- include "helm-mcp-lib.oauth.volumes" . | nindent 8 }}
 ```
 
-```yaml
-# user-values-configmap.yaml
+[`examples/mcp-server`](examples/mcp-server) is a complete chart, and
+[docs/oauth.md](docs/oauth.md) lists what the templates render.
 
+## Development
+
+```console
+make helm-test       # helm-unittest suites of the example charts
+make roundtrip-test  # renders the example chart and loads it with mcp-oauth (Go, helm on PATH)
+make schema-examples # regenerates the example charts' values.schema.json
 ```
 
-See our [full reference on how to configure apps](https://docs.giantswarm.io/tutorials/fleet-management/app-platform/app-configuration/) for more details.
-
-## Compatibility
-
-This app has been tested to work with the following workload cluster release versions:
-
-- _add release version_
-
-## Limitations
-
-Some apps have restrictions on how they can be deployed.
-Not following these limitations will most likely result in a broken deployment.
-
-- _add limitation_
-
-## Credit
-
-- https://github.com/giantswarm/helm-mcp-lib
+The library's own `values.schema.json` is generated by `devctl gen precommit` and
+checked by the pre-commit hook.

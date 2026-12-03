@@ -1,0 +1,258 @@
+package test
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/pem"
+	"math/big"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/giantswarm/mcp-oauth/oauthconfig"
+	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v3"
+)
+
+const chart = "../examples/mcp-server"
+
+// objects are the Secrets and ConfigMaps the scenarios name, by kind/name and
+// key, standing in for the cluster the kubelet reads them from.
+type objects map[string]map[string]string
+
+type keyItems struct {
+	Name  string `yaml:"name"`
+	Items []struct {
+		Key  string `yaml:"key"`
+		Path string `yaml:"path"`
+	} `yaml:"items"`
+}
+
+type podSpec struct {
+	Containers []struct {
+		Env []struct {
+			Name  string `yaml:"name"`
+			Value string `yaml:"value"`
+		} `yaml:"env"`
+		VolumeMounts []struct {
+			Name      string `yaml:"name"`
+			MountPath string `yaml:"mountPath"`
+		} `yaml:"volumeMounts"`
+	} `yaml:"containers"`
+	Volumes []struct {
+		Name      string `yaml:"name"`
+		Projected struct {
+			Sources []struct {
+				Secret    *keyItems `yaml:"secret"`
+				ConfigMap *keyItems `yaml:"configMap"`
+			} `yaml:"sources"`
+		} `yaml:"projected"`
+	} `yaml:"volumes"`
+}
+
+func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
+	helm := os.Getenv("HELM")
+	if helm == "" {
+		helm = "helm"
+	}
+	run(t, helm, "dependency", "update", chart)
+
+	ca := certificateAuthority(t)
+	key := make([]byte, 32)
+	_, _ = rand.Read(key)
+	encryptionKey := base64.StdEncoding.EncodeToString(key)
+	cluster := objects{
+		"secret/idp":          {"dex-client-secret": "platform-secret"},
+		"secret/idp-ca":       {"ca.crt": ca},
+		"secret/dex-client":   {"secret": "dex-secret"},
+		"secret/dex-ca":       {"bundle.pem": ca},
+		"secret/registration": {"token": "initial-access-token"},
+		"secret/valkey":       {"password": "valkey-password"},
+		"secret/storage-key":  {"key": encryptionKey},
+		"secret/google":       {"client-secret": "google-secret"},
+		"secret/issuer-ca":    {"ca.crt": ca},
+		"configmap/issuer-ca": {"ca.crt": ca},
+	}
+
+	t.Run("platform defaults", func(t *testing.T) {
+		setEnv(t, render(t, helm, "platform.yaml"), cluster)
+		settings, err := oauthconfig.SettingsFromEnv()
+		require.NoError(t, err)
+
+		require.Equal(t, "https://r-mcp-server.example.com", settings.Server.Issuer)
+		require.NotNil(t, settings.Dex)
+		require.Equal(t, "https://dex.example.com", settings.Dex.IssuerURL)
+		require.Equal(t, "mcp", settings.Dex.ClientID)
+		require.Equal(t, "platform-secret", settings.Dex.ClientSecret)
+		require.NotNil(t, settings.Dex.RootCAs)
+		require.Len(t, settings.TrustedIssuers, 1)
+		require.Equal(t, "https://dex.example.com", settings.TrustedIssuers[0].Issuer)
+		require.Equal(t, []string{"mcp", "kubernetes"}, settings.TrustedIssuers[0].AllowedAudiences)
+		require.True(t, settings.TrustedIssuers[0].OpenIDProvider)
+		require.NotNil(t, settings.TrustedIssuers[0].RootCAs)
+		require.True(t, settings.Server.EnableClientIDMetadataDocuments)
+		require.Nil(t, settings.Valkey)
+		require.Nil(t, settings.Encryptor)
+	})
+
+	t.Run("every authorization server setting", func(t *testing.T) {
+		setEnv(t, render(t, helm, "full.yaml"), cluster)
+		settings, err := oauthconfig.SettingsFromEnv()
+		require.NoError(t, err)
+
+		server := settings.Server
+		require.Equal(t, "https://mcp.example.com", server.Issuer)
+		require.Equal(t, "https://mcp.example.com/mcp", server.ResourceIdentifier)
+		require.Equal(t, []string{"https://mcp.example.com"}, server.ResourceMetadataByPath["/mcp"].AuthorizationServers)
+		require.Equal(t, "https://mcp.example.com/api/v1", server.ResourceMetadataByPath["/api/v1"].ResourceIdentifier)
+		require.True(t, server.RequireResourceAccessTokens)
+		require.Equal(t, "initial-access-token", server.InitialAccessToken)
+		require.False(t, server.EnableClientIDMetadataDocuments)
+		require.True(t, server.EnableIntrospectionEndpoint)
+		require.True(t, server.EnableUserInfoEndpoint)
+		require.True(t, server.EnableClientManagementEndpoint)
+
+		require.NotNil(t, settings.Dex)
+		require.Equal(t, "dex-secret", settings.Dex.ClientSecret)
+		require.Equal(t, []string{"openid", "profile", "email", "groups", "offline_access"}, settings.Dex.Scopes)
+		require.Equal(t, "github", settings.Dex.ConnectorID)
+		require.NotNil(t, settings.Dex.RootCAs)
+
+		require.Len(t, settings.TrustedIssuers, 1)
+		require.Equal(t, "https://issuer.example.com", settings.TrustedIssuers[0].Issuer)
+		require.NotNil(t, settings.TrustedIssuers[0].RootCAs)
+
+		require.NotNil(t, settings.Valkey)
+		require.Equal(t, "valkey.example.svc:6379", settings.Valkey.Address)
+		require.Equal(t, "valkey-password", settings.Valkey.Password)
+		require.Nil(t, settings.Valkey.TLS)
+
+		require.NotNil(t, settings.Encryptor)
+		sealed, err := settings.Encryptor.Encrypt("token")
+		require.NoError(t, err)
+		encryptor, err := oauthconfig.NewEncryptorFromEnv()
+		require.NoError(t, err)
+		opened, err := encryptor.Decrypt(sealed)
+		require.NoError(t, err)
+		require.Equal(t, "token", opened)
+	})
+
+	t.Run("google", func(t *testing.T) {
+		setEnv(t, render(t, helm, "google.yaml"), cluster)
+		settings, err := oauthconfig.SettingsFromEnv()
+		require.NoError(t, err)
+
+		require.Nil(t, settings.Dex)
+		require.NotNil(t, settings.Google)
+		require.Equal(t, "mcp.apps.googleusercontent.com", settings.Google.ClientID)
+		require.Equal(t, "google-secret", settings.Google.ClientSecret)
+		require.Equal(t, "https://mcp.example.com/oauth/callback", settings.Google.RedirectURL)
+		require.Len(t, settings.TrustedIssuers, 1)
+		require.Equal(t, "https://accounts.google.com", settings.TrustedIssuers[0].Issuer)
+	})
+
+	t.Run("resource server only", func(t *testing.T) {
+		setEnv(t, render(t, helm, "resource-server.yaml"), cluster)
+		settings, err := oauthconfig.SettingsFromEnv()
+		require.NoError(t, err)
+
+		require.True(t, settings.Server.DisableAuthorizationServer)
+		require.Nil(t, settings.Dex)
+		require.Nil(t, settings.Google)
+		require.Len(t, settings.TrustedIssuers, 1)
+		require.Equal(t, []string{"https://mcp.example.com"}, settings.TrustedIssuers[0].AllowedAudiences)
+		require.NotNil(t, settings.TrustedIssuers[0].RootCAs)
+		require.Equal(t, []string{"https://issuer.example.com"}, settings.Server.ResourceMetadataByPath["/"].AuthorizationServers)
+	})
+}
+
+func run(t *testing.T, name string, args ...string) []byte {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), name, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	require.NoError(t, err, stderr.String())
+	return out
+}
+
+// render returns the pod spec of the example chart's Deployment, rendered
+// with one of its unit-test values files.
+func render(t *testing.T, helm, values string) podSpec {
+	t.Helper()
+	out := run(t, helm, "template", "r", chart, "-f", filepath.Join(chart, "tests", "values", values))
+	var deployment struct {
+		Spec struct {
+			Template struct {
+				Spec podSpec `yaml:"spec"`
+			} `yaml:"template"`
+		} `yaml:"spec"`
+	}
+	require.NoError(t, yaml.Unmarshal(out, &deployment))
+	return deployment.Spec.Template.Spec
+}
+
+// setEnv writes the files the pod's projected volumes would hold below a
+// temporary root, as the kubelet would from cluster, and sets the container's
+// environment with its mount paths moved below that root.
+func setEnv(t *testing.T, pod podSpec, cluster objects) {
+	t.Helper()
+	root := t.TempDir()
+	require.Len(t, pod.Containers, 1)
+	container := pod.Containers[0]
+	mounts := map[string]string{}
+	for _, mount := range container.VolumeMounts {
+		mounts[mount.Name] = mount.MountPath
+	}
+	for _, volume := range pod.Volumes {
+		dir, ok := mounts[volume.Name]
+		require.True(t, ok, "volume %s is not mounted", volume.Name)
+		for _, source := range volume.Projected.Sources {
+			kind, ref := "secret", source.Secret
+			if source.ConfigMap != nil {
+				kind, ref = "configmap", source.ConfigMap
+			}
+			require.NotNil(t, ref)
+			for _, item := range ref.Items {
+				content, ok := cluster[kind+"/"+ref.Name][item.Key]
+				require.True(t, ok, "%s/%s has no key %s", kind, ref.Name, item.Key)
+				path := filepath.Join(root, dir, item.Path)
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+				require.NoError(t, os.WriteFile(path, []byte(content), 0o400))
+			}
+		}
+	}
+	for _, env := range container.Env {
+		value := env.Value
+		for _, dir := range mounts {
+			value = strings.ReplaceAll(value, dir+"/", filepath.Join(root, dir)+"/")
+		}
+		t.Setenv(env.Name, value)
+	}
+}
+
+func certificateAuthority(t *testing.T) string {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "helm-mcp-lib test CA"},
+		NotBefore:             time.Now(),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	require.NoError(t, err)
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+}
