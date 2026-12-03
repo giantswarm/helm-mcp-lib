@@ -1,0 +1,5 @@
+replace-chart-version-with-git: true
+generate-metadata: true
+chart-dir: ./helm/helm-mcp-lib
+destination: ./build
+helm-template-extra-values: ./helm/helm-mcp-lib/ci/ci-values.yaml
