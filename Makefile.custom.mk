@@ -14,7 +14,7 @@ helm-test-examples: install-helm-unittest ## Run the example charts' unit tests.
 		helm unittest -f 'tests/*_test.yaml' --with-subchart=false "$$c" || exit 1; \
 	done
 
-roundtrip-test: ## Load the example chart's rendered environment with mcp-oauth's oauthconfig.SettingsFromEnv.
+roundtrip-test: ## Load the example chart's rendered environment with mcp-oauth's oauthconfig.SettingsFromEnv, and check the schema's defaults against the library's.
 	cd test && go test -race -count=1 ./...
 
 test: roundtrip-test
