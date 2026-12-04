@@ -28,14 +28,28 @@ dependencies:
 The templates read `.Values.oauth` and fill every key left out with the library's
 defaults, which the schema documents. Declare the block in `values.yaml` with the
 library's schema at the same version, so `helm schema` bundles it into the chart's
-`values.schema.json`. Helm adds every dependency's values under its name, a library's
-too, so a closed schema also has to allow `helm-mcp-lib`:
+`values.schema.json`:
 
 ```yaml
 # values.yaml
 oauth: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/v0.1.0/helm/helm-mcp-lib/schemas/oauth.schema.json; skipProperties: true
+```
 
-helm-mcp-lib: {}  # @schema skipProperties: true; additionalProperties: true
+Helm adds every dependency's values under its name, a library's too, so a closed
+schema also has to allow `helm-mcp-lib`. Declare it in a values file that only the
+schema generator reads, never in `values.yaml`, as cluster charts do for
+`cluster-shared`:
+
+```yaml
+# schema.values.yaml
+helm-mcp-lib: {}  # @schema title: Library chart; skipProperties: true; additionalProperties: true
+```
+
+```yaml
+# .schema.yaml
+values:
+  - schema.values.yaml
+  - values.yaml
 ```
 
 Call the templates in the server's Deployment, with the root context:
@@ -66,7 +80,7 @@ setting; see [authorization policy](docs/oauth.md#authorization-policy).
 
 ```console
 make helm-test       # helm-unittest suites of the example charts
-make roundtrip-test  # renders the example chart and loads it with mcp-oauth (Go, helm on PATH)
+make roundtrip-test  # renders the example chart and loads it with mcp-oauth, and checks the schema's defaults against the library's (Go, helm on PATH)
 make schema-examples # regenerates the example charts' values.schema.json
 ```
 
