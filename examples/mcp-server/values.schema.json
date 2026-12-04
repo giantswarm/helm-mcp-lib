@@ -17,6 +17,57 @@
                         }
                     }
                 },
+                "io.k8s.api.autoscaling.v2.HPAScalingPolicy": {
+                    "type": "object",
+                    "description": "HPAScalingPolicy is a single policy which must hold true for a specified past interval.",
+                    "required": [
+                        "type",
+                        "value",
+                        "periodSeconds"
+                    ],
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "description": "type is used to specify the scaling policy."
+                        },
+                        "periodSeconds": {
+                            "type": "integer",
+                            "description": "periodSeconds specifies the window of time for which the policy should hold true. PeriodSeconds must be greater than zero and less than or equal to 1800 (30 min).",
+                            "format": "int32"
+                        },
+                        "value": {
+                            "type": "integer",
+                            "description": "value contains the amount of change which is permitted by the policy. It must be greater than zero",
+                            "format": "int32"
+                        }
+                    }
+                },
+                "io.k8s.api.autoscaling.v2.HPAScalingRules": {
+                    "type": "object",
+                    "description": "HPAScalingRules configures the scaling behavior for one direction via scaling Policy Rules and a configurable metric tolerance.\n\nScaling Policy Rules are applied after calculating DesiredReplicas from metrics for the HPA. They can limit the scaling velocity by specifying scaling policies. They can prevent flapping by specifying the stabilization window, so that the number of replicas is not set instantly, instead, the safest value from the stabilization window is chosen.\n\nThe tolerance is applied to the metric values and prevents scaling too eagerly for small metric variations. (Note that setting a tolerance requires enabling the alpha HPAConfigurableTolerance feature gate.)",
+                    "properties": {
+                        "policies": {
+                            "type": "array",
+                            "description": "policies is a list of potential scaling polices which can be used during scaling. If not set, use the default values: - For scale up: allow doubling the number of pods, or an absolute change of 4 pods in a 15s window. - For scale down: allow all pods to be removed in a 15s window.",
+                            "items": {
+                                "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.autoscaling.v2.HPAScalingPolicy"
+                            }
+                        },
+                        "selectPolicy": {
+                            "type": "string",
+                            "description": "selectPolicy is used to specify which policy should be used. If not set, the default value Max is used."
+                        },
+                        "stabilizationWindowSeconds": {
+                            "type": "integer",
+                            "description": "stabilizationWindowSeconds is the number of seconds for which past recommendations should be considered while scaling up or scaling down. StabilizationWindowSeconds must be greater than or equal to zero and less than or equal to 3600 (one hour). If not set, use the default values: - For scale up: 0 (i.e. no stabilization is done). - For scale down: 300 (i.e. the stabilization window is 300 seconds long).",
+                            "format": "int32"
+                        },
+                        "tolerance": {
+                            "$ref": "#/$defs/_definitions.json/definitions/io.k8s.apimachinery.pkg.api.resource.Quantity",
+                            "description": "tolerance is the tolerance on the ratio between the current and desired metric value under which no updates are made to the desired number of replicas (e.g. 0.01 for 1%). Must be greater than or equal to zero. If not set, the default cluster-wide tolerance is applied (by default 10%).\n\nFor example, if autoscaling is configured with a memory consumption target of 100Mi, and scale-down and scale-up tolerances of 5% and 1% respectively, scaling will be triggered when the actual consumption falls below 95Mi or exceeds 101Mi.\n\nThis is an alpha field and requires enabling the HPAConfigurableTolerance feature gate."
+                        }
+                    }
+                },
                 "io.k8s.api.core.v1.AWSElasticBlockStoreVolumeSource": {
                     "type": "object",
                     "description": "Represents a Persistent Disk resource in AWS.\n\nAn AWS EBS disk must exist before mounting to a container. The disk must also be in the same AWS zone as the kubelet. An AWS EBS disk can only be mounted as read/write once. AWS EBS volumes support ownership management and SELinux relabeling.",
@@ -2333,6 +2384,53 @@
             },
             "default": []
         },
+        "autoscaling.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's HorizontalPodAutoscaler (autoscaling/v2), as in helm create. More than one replica needs shared storage for mcp-oauth's state (oauth.authorizationServer.storage). helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "behavior": {
+                    "$ref": "#/$defs/horizontalpodautoscalerbehavior-autoscaling-v2.json",
+                    "description": "The HorizontalPodAutoscaler's scale-up and scale-down behavior; empty uses Kubernetes's.",
+                    "default": {}
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Render the HorizontalPodAutoscaler; the Deployment then sets no replicas.",
+                    "default": false
+                },
+                "maxReplicas": {
+                    "type": "integer",
+                    "description": "The most replicas.",
+                    "default": 6,
+                    "minimum": 1
+                },
+                "minReplicas": {
+                    "type": "integer",
+                    "description": "The fewest replicas.",
+                    "default": 2,
+                    "minimum": 1
+                },
+                "targetCPUUtilizationPercentage": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The average CPU utilization of the requests to scale on; null scales on none.",
+                    "default": 70,
+                    "minimum": 1
+                },
+                "targetMemoryUtilizationPercentage": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The average memory utilization of the requests to scale on; null scales on none.",
+                    "minimum": 1
+                }
+            }
+        },
         "ciliumNetworkPolicy.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
@@ -4249,6 +4347,21 @@
             },
             "default": []
         },
+        "horizontalpodautoscalerbehavior-autoscaling-v2.json": {
+            "$schema": "http://json-schema.org/schema#",
+            "type": "object",
+            "description": "HorizontalPodAutoscalerBehavior configures the scaling behavior of the target in both Up and Down directions (scaleUp and scaleDown fields respectively).",
+            "properties": {
+                "scaleDown": {
+                    "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.autoscaling.v2.HPAScalingRules",
+                    "description": "scaleDown is scaling policy for scaling Down. If not set, the default value is to allow to scale down to minReplicas pods, with a 300 second stabilization window (i.e., the highest recommendation for the last 300sec is used)."
+                },
+                "scaleUp": {
+                    "$ref": "#/$defs/_definitions.json/definitions/io.k8s.api.autoscaling.v2.HPAScalingRules",
+                    "description": "scaleUp is scaling policy for scaling Up. If not set, the default value is the higher of:\n  * increase no more than 4 pods per 60 seconds\n  * double the number of pods per 60 seconds\nNo stabilization is used."
+                }
+            }
+        },
         "httpRoute.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
@@ -5552,6 +5665,45 @@
             },
             "default": {}
         },
+        "podDisruptionBudget.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's PodDisruptionBudget (policy/v1), rendered while enabled and the Deployment runs more than one replica or autoscales, as in loki. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Render the PodDisruptionBudget while there is more than one replica.",
+                    "default": true
+                },
+                "maxUnavailable": {
+                    "type": [
+                        "integer",
+                        "string",
+                        "null"
+                    ],
+                    "description": "The pods that may be unavailable, a number or a percentage; replaces minAvailable while set."
+                },
+                "minAvailable": {
+                    "type": [
+                        "integer",
+                        "string",
+                        "null"
+                    ],
+                    "description": "The pods that must stay available, a number or a percentage; ignored while maxUnavailable is set.",
+                    "default": 1
+                },
+                "unhealthyPodEvictionPolicy": {
+                    "type": "string",
+                    "description": "When an unhealthy pod may be evicted; AlwaysAllow lets a drain remove a pod that is not ready.",
+                    "enum": [
+                        "IfHealthyBudget",
+                        "AlwaysAllow"
+                    ],
+                    "default": "AlwaysAllow"
+                }
+            }
+        },
         "podLabels.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
@@ -6187,6 +6339,179 @@
                 }
             }
         },
+        "verticalPodAutoscaler.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's VerticalPodAutoscaler (autoscaling.k8s.io/v1); the cluster must serve its CRD. Its fields are the CRD's own, written as given. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Render the VerticalPodAutoscaler.",
+                    "default": false
+                },
+                "recommenders": {
+                    "type": "array",
+                    "description": "The recommenders the VerticalPodAutoscaler takes its recommendations from; empty uses the default recommender.",
+                    "items": {
+                        "type": "object",
+                        "description": "VerticalPodAutoscalerRecommenderSelector points to a specific Vertical Pod Autoscaler recommender.\nIn the future it might pass parameters to the recommender.",
+                        "required": [
+                            "name"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "Name of the recommender responsible for generating recommendation for this object."
+                            }
+                        }
+                    },
+                    "default": []
+                },
+                "resourcePolicy": {
+                    "type": "object",
+                    "description": "The VerticalPodAutoscaler's resourcePolicy, as in its CRD. The default moves requests only, so the memory limit, and the GOMEMLIMIT derived from it, stay as set.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "containerPolicies": {
+                            "type": "array",
+                            "description": "Per-container resource policies.",
+                            "items": {
+                                "type": "object",
+                                "description": "ContainerResourcePolicy controls how autoscaler computes the recommended\nresources for a specific container.",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "containerName": {
+                                        "type": "string",
+                                        "description": "Name of the container or DefaultContainerResourcePolicy, in which\ncase the policy is used by the containers that don't have their own\npolicy specified."
+                                    },
+                                    "controlledResources": {
+                                        "type": "array",
+                                        "description": "Specifies the type of recommendations that will be computed\n(and possibly applied) by VPA.\nIf not specified, the default of [ResourceCPU, ResourceMemory] will be used.",
+                                        "items": {
+                                            "type": "string",
+                                            "description": "ResourceName is the name identifying various resources in a ResourceList."
+                                        }
+                                    },
+                                    "controlledValues": {
+                                        "type": "string",
+                                        "description": "Specifies which resource values should be controlled.\nThe default is \"RequestsAndLimits\".",
+                                        "enum": [
+                                            "RequestsAndLimits",
+                                            "RequestsOnly"
+                                        ]
+                                    },
+                                    "maxAllowed": {
+                                        "type": "object",
+                                        "description": "Specifies the maximum amount of resources that will be recommended\nfor the container. The default is no maximum.",
+                                        "additionalProperties": {
+                                            "anyOf": [
+                                                {
+                                                    "type": "integer"
+                                                },
+                                                {
+                                                    "type": "string"
+                                                }
+                                            ],
+                                            "pattern": "^(\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))))?$"
+                                        }
+                                    },
+                                    "minAllowed": {
+                                        "type": "object",
+                                        "description": "Specifies the minimal amount of resources that will be recommended\nfor the container. The default is no minimum.",
+                                        "additionalProperties": {
+                                            "anyOf": [
+                                                {
+                                                    "type": "integer"
+                                                },
+                                                {
+                                                    "type": "string"
+                                                }
+                                            ],
+                                            "pattern": "^(\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\\+|-)?(([0-9]+(\\.[0-9]*)?)|(\\.[0-9]+))))?$"
+                                        }
+                                    },
+                                    "mode": {
+                                        "type": "string",
+                                        "description": "Whether autoscaler is enabled for the container. The default is \"Auto\".",
+                                        "enum": [
+                                            "Auto",
+                                            "Off"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "containerPolicies": [
+                            {
+                                "containerName": "*",
+                                "controlledValues": "RequestsOnly"
+                            }
+                        ]
+                    }
+                },
+                "updatePolicy": {
+                    "type": "object",
+                    "description": "The VerticalPodAutoscaler's updatePolicy, as in its CRD (VPA 1.5.1, the version the management clusters run).",
+                    "additionalProperties": false,
+                    "properties": {
+                        "evictionRequirements": {
+                            "type": "array",
+                            "description": "EvictionRequirements is a list of EvictionRequirements that need to\nevaluate to true in order for a Pod to be evicted. If more than one\nEvictionRequirement is specified, all of them need to be fulfilled to allow eviction.",
+                            "items": {
+                                "type": "object",
+                                "description": "EvictionRequirement defines a single condition which needs to be true in\norder to evict a Pod",
+                                "required": [
+                                    "changeRequirement",
+                                    "resources"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "changeRequirement": {
+                                        "type": "string",
+                                        "description": "EvictionChangeRequirement refers to the relationship between the new target recommendation for a Pod and its current requests, what kind of change is necessary for the Pod to be evicted",
+                                        "enum": [
+                                            "TargetHigherThanRequests",
+                                            "TargetLowerThanRequests"
+                                        ]
+                                    },
+                                    "resources": {
+                                        "type": "array",
+                                        "description": "Resources is a list of one or more resources that the condition applies\nto. If more than one resource is given, the EvictionRequirement is fulfilled\nif at least one resource meets `changeRequirement`.",
+                                        "items": {
+                                            "type": "string",
+                                            "description": "ResourceName is the name identifying various resources in a ResourceList."
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "minReplicas": {
+                            "type": "integer",
+                            "description": "Minimal number of replicas which need to be alive for Updater to attempt\npod eviction (pending other checks like PDB). Only positive values are\nallowed. Overrides global '--min-replicas' flag.",
+                            "format": "int32"
+                        },
+                        "updateMode": {
+                            "type": "string",
+                            "description": "Controls when autoscaler applies changes to the pod resources.\nThe default is 'Auto'.",
+                            "enum": [
+                                "Off",
+                                "Initial",
+                                "Recreate",
+                                "InPlaceOrRecreate",
+                                "Auto"
+                            ]
+                        }
+                    },
+                    "default": {
+                        "updateMode": "Recreate"
+                    }
+                }
+            }
+        },
         "volume-v1.json": {
             "$schema": "http://json-schema.org/schema#",
             "type": "object",
@@ -6417,6 +6742,12 @@
             "type": "array",
             "description": "The server's arguments, set by the chart; the image's command runs them."
         },
+        "autoscaling": {
+            "$ref": "#/$defs/autoscaling.schema.json",
+            "type": "object",
+            "description": "The HorizontalPodAutoscaler; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
+        },
         "ciliumNetworkPolicy": {
             "$ref": "#/$defs/ciliumNetworkPolicy.schema.json",
             "type": "object",
@@ -6555,6 +6886,12 @@
             "description": "Annotations of the pod, beside those the chart adds.",
             "unevaluatedProperties": false
         },
+        "podDisruptionBudget": {
+            "$ref": "#/$defs/podDisruptionBudget.schema.json",
+            "type": "object",
+            "description": "The PodDisruptionBudget, while there is more than one replica; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
+        },
         "podLabels": {
             "$ref": "#/$defs/podLabels.schema.json",
             "type": "object",
@@ -6642,6 +6979,12 @@
         "upstream": {
             "type": "string",
             "description": "The backend the example server calls. The chart renders it as UPSTREAM_URL and passes it to helm-mcp-lib.deployment, with a checksum annotation."
+        },
+        "verticalPodAutoscaler": {
+            "$ref": "#/$defs/verticalPodAutoscaler.schema.json",
+            "type": "object",
+            "description": "The VerticalPodAutoscaler; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
         },
         "volumeMounts": {
             "$ref": "#/$defs/volumeMounts.schema.json",
