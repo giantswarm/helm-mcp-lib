@@ -9,11 +9,13 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/pem"
+	"maps"
 	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -259,6 +261,16 @@ func setEnv(t *testing.T, pod podSpec, cluster objects) {
 			}
 		}
 	}
+	// One pass moves every mount path in a value below root, so a path
+	// already moved is not moved again when root is below a mount, such as
+	// /tmp. Longer mount paths come first, so a nested mount wins.
+	dirs := slices.Collect(maps.Values(mounts))
+	slices.SortFunc(dirs, func(a, b string) int { return len(b) - len(a) })
+	pairs := make([]string, 0, 2*len(dirs))
+	for _, dir := range dirs {
+		pairs = append(pairs, dir+"/", filepath.Join(root, dir)+"/")
+	}
+	moveBelowRoot := strings.NewReplacer(pairs...)
 	defined := map[string]string{}
 	for _, env := range container.Env {
 		value := env.Value
@@ -273,9 +285,7 @@ func setEnv(t *testing.T, pod podSpec, cluster objects) {
 			}
 			return reference
 		})
-		for _, dir := range mounts {
-			value = strings.ReplaceAll(value, dir+"/", filepath.Join(root, dir)+"/")
-		}
+		value = moveBelowRoot.Replace(value)
 		defined[env.Name] = value
 		t.Setenv(env.Name, value)
 	}
