@@ -18,7 +18,7 @@ While `observability.otel.endpoint` is set, the template renders:
 
 | Variable | From |
 | --- | --- |
-| `K8S_NAMESPACE_NAME`, `K8S_POD_NAME`, `K8S_NODE_NAME` | the downward API: `metadata.namespace`, `metadata.name`, `spec.nodeName` |
+| `POD_NAMESPACE`, `POD_NAME`, `NODE_NAME` | the downward API: `metadata.namespace`, `metadata.name`, `spec.nodeName` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `endpoint` |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `protocol` |
 | `OTEL_EXPORTER_OTLP_HEADERS` | `headers`, while set |
