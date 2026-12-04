@@ -63,7 +63,7 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 	if helm == "" {
 		helm = "helm"
 	}
-	run(t, helm, "dependency", "update", chart)
+	run(t, helm, "dependency", "update", chart, "--skip-refresh")
 
 	ca := certificateAuthority(t)
 	key := make([]byte, 32)
@@ -159,6 +159,16 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		require.Equal(t, "https://accounts.google.com", settings.TrustedIssuers[0].Issuer)
 	})
 
+	t.Run("resource binding is the default", func(t *testing.T) {
+		setEnv(t, render(t, helm, "google.yaml", "--set", "oauth.resourceServer.requireResourceAccessTokens=true"), cluster)
+		settings, err := oauthconfig.SettingsFromEnv()
+		require.NoError(t, err)
+		require.True(t, settings.Server.RequireResourceAccessTokens)
+		require.False(t, settings.Server.RegistrationEnabled())
+		require.Empty(t, settings.TrustedIssuers)
+		require.NotNil(t, settings.Google)
+	})
+
 	t.Run("resource server only", func(t *testing.T) {
 		setEnv(t, render(t, helm, "resource-server.yaml"), cluster)
 		settings, err := oauthconfig.SettingsFromEnv()
@@ -176,19 +186,20 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 
 func run(t *testing.T, name string, args ...string) []byte {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), name, args...)
+	command := exec.CommandContext(t.Context(), name, args...)
 	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	command.Stderr = &stderr
+	out, err := command.Output()
 	require.NoError(t, err, stderr.String())
 	return out
 }
 
 // render returns the pod spec of the example chart's Deployment, rendered
 // with one of its unit-test values files.
-func render(t *testing.T, helm, values string) podSpec {
+func render(t *testing.T, helm, values string, overrides ...string) podSpec {
 	t.Helper()
-	out := run(t, helm, "template", "r", chart, "-f", filepath.Join(chart, "tests", "values", values))
+	arguments := []string{"template", "r", chart, "-f", filepath.Join(chart, "tests", "values", values)}
+	out := run(t, helm, append(arguments, overrides...)...)
 	var deployment struct {
 		Spec struct {
 			Template struct {

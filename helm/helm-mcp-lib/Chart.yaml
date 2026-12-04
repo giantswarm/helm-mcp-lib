@@ -5,9 +5,6 @@ apiVersion: v2
 
 type: library
 
-# Version of the packaged app
-appVersion: 0.0.1
-
 # Make sure your name DOES NOT end in "app" or "-app".
 name: helm-mcp-lib
 

@@ -31,6 +31,7 @@ oauth:
           name: dex-ca
           key: bundle.pem
     dynamicClientRegistration:
+      enabled: true
       initialAccessToken:
         secretKeyRef:
           name: registration

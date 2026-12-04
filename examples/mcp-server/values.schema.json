@@ -125,7 +125,7 @@
                                 "enabled": {
                                     "type": "boolean",
                                     "description": "Serve /oauth/register (OAUTH_ENABLE_DYNAMIC_CLIENT_REGISTRATION).",
-                                    "default": true
+                                    "default": false
                                 },
                                 "initialAccessToken": {
                                     "type": "object",
@@ -313,7 +313,7 @@
                 },
                 "enabled": {
                     "type": "boolean",
-                    "description": "Render the OAuth environment, volume and mount. Off: the server runs without OAuth, only for a server nothing but a trusted proxy can reach.",
+                    "description": "Render the OAuth environment, volume and mount. False renders no OAuth configuration; the application controls whether authentication is enabled.",
                     "default": true
                 },
                 "resourceServer": {
@@ -339,8 +339,8 @@
                         },
                         "requireResourceAccessTokens": {
                             "type": "boolean",
-                            "description": "Accept only tokens whose audience names this server's resource (OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS, RFC 8707, RFC 9068).",
-                            "default": false
+                            "description": "Require access tokens issued for this protected resource (OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS, MCP authorization, RFC 8707). Set false only for explicit ID-token compatibility; that mode does not meet MCP resource audience binding requirements.",
+                            "default": true
                         },
                         "resource": {
                             "type": "string",
@@ -349,7 +349,7 @@
                         },
                         "trustedIssuers": {
                             "type": "array",
-                            "description": "The issuers whose JWTs are accepted (OAUTH_TRUSTED_ISSUERS). A trust anchor: set it only from the release's own values or a GitOps-managed ConfigMap that only installation administrators write. Empty trusts the provider people sign in with (authorizationServer.upstream) as openIDProvider, for its client ID and global.identity.kubernetes.audiences.",
+                            "description": "Explicit JWT trust anchors (OAUTH_TRUSTED_ISSUERS), set only by installation administrators. With requireResourceAccessTokens true, accepted access-token audiences must name the protected resource. With false and an empty list, derive upstream OpenID Provider ID-token compatibility from its client ID and global.identity.kubernetes.audiences.",
                             "items": {
                                 "$ref": "#/$defs/oauth.schema.json/$defs/trustedIssuer"
                             },
@@ -377,7 +377,10 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "repository": {
+                "name": {
+                    "type": "string"
+                },
+                "registry": {
                     "type": "string"
                 },
                 "tag": {

@@ -15,6 +15,8 @@ tests:
               value: https://r-mcp-server.example.com
             - name: OAUTH_TRUSTED_ISSUERS
               value: '[{"acceptedTypHeaders":["","JWT"],"allowPrivateIPJWKSHosts":["dex.example.com"],"audiences":["mcp","kubernetes"],"caFile":"/etc/mcp-oauth/upstream-ca.crt","issuer":"https://dex.example.com","jwksURI":"https://dex.example.com/keys","openIDProvider":true}]'
+            - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
+              value: "false"
             - name: OAUTH_PROVIDER
               value: dex
             - name: OAUTH_DEX_ISSUER_URL
@@ -25,6 +27,8 @@ tests:
               value: /etc/mcp-oauth/upstream-client-secret
             - name: OAUTH_DEX_CA_FILE
               value: /etc/mcp-oauth/upstream-ca.crt
+            - name: OAUTH_ENABLE_DYNAMIC_CLIENT_REGISTRATION
+              value: "false"
             - name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
               value: "true"
             - name: OAUTH_STORAGE_BACKEND
@@ -151,6 +155,8 @@ tests:
               value: https://mcp.example.com/
             - name: OAUTH_TRUSTED_ISSUERS
               value: '[{"acceptedTypHeaders":["JWT"],"audiences":["mcp.apps.googleusercontent.com"],"issuer":"https://accounts.google.com","jwksURI":"https://www.googleapis.com/oauth2/v3/certs","openIDProvider":true}]'
+            - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
+              value: "false"
             - name: OAUTH_PROVIDER
               value: google
             - name: OAUTH_GOOGLE_CLIENT_ID
@@ -159,6 +165,8 @@ tests:
               value: /etc/mcp-oauth/upstream-client-secret
             - name: OAUTH_GOOGLE_REDIRECT_URL
               value: https://mcp.example.com/oauth/callback
+            - name: OAUTH_ENABLE_DYNAMIC_CLIENT_REGISTRATION
+              value: "false"
             - name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
               value: "true"
             - name: OAUTH_STORAGE_BACKEND
@@ -177,6 +185,8 @@ tests:
               value: https://issuer.example.com
             - name: OAUTH_TRUSTED_ISSUERS
               value: '[{"audiences":["https://mcp.example.com"],"caFile":"/etc/mcp-oauth/trusted-issuer-0-ca.crt","issuer":"https://issuer.example.com","jwksURI":"https://issuer.example.com/jwks"}]'
+            - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
+              value: "true"
             - name: OAUTH_ENABLE_AUTHORIZATION_SERVER
               value: "false"
       - equal:
@@ -275,6 +285,16 @@ tests:
           content:
             name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
             value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
+            value: "true"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_TRUSTED_ISSUERS
+          any: true
 
   - it: a false value overrides a true default
     values:
@@ -340,3 +360,51 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: oauth.authorizationServer.upstream.client.secretKeyRef.key is required with its name
+
+  - it: accepts explicit registration opt-in
+    values:
+      - values/platform.yaml
+    set:
+      oauth.authorizationServer.dynamicClientRegistration.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_ENABLE_DYNAMIC_CLIENT_REGISTRATION
+          any: true
+
+  - it: refuses an unsupported global provider
+    values:
+      - values/platform.yaml
+    set:
+      global.identity.type: unsupported
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.upstream.type (or global.identity.type) must be dex or google
+
+  - it: refuses a custom issuer for Google
+    values:
+      - values/google.yaml
+    set:
+      oauth.authorizationServer.upstream.issuer: https://another.example.com
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.upstream.issuer must be https://accounts.google.com for google
+
+  - it: requires registration for the client configuration endpoint
+    values:
+      - values/full.yaml
+    set:
+      oauth.authorizationServer.dynamicClientRegistration.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.endpoints.clientConfiguration requires dynamicClientRegistration.enabled
+
+  - it: ignores upstream secrets for a resource server with explicit trust
+    values:
+      - values/platform.yaml
+      - values/resource-server.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.volumes[0].projected.sources
+          count: 1

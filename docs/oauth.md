@@ -38,11 +38,59 @@ Values left empty fall back to the platform's `global` values:
 | `authorizationServer.upstream.client.id` | `global.identity.clientId` (dex) |
 | `authorizationServer.upstream.client.secretKeyRef` | `global.identity.existingSecret`, key `<type>-client-secret` |
 | `authorizationServer.upstream.certificateAuthority.secretKeyRef` | `global.identity.ca.secretName` and `global.identity.ca.key` (dex) |
-| `resourceServer.trustedIssuers` | the upstream provider as `openIDProvider`, accepting its ID tokens for the client ID and `global.identity.kubernetes.audiences` |
+| `resourceServer.trustedIssuers` | none by default; with `requireResourceAccessTokens: false`, the upstream provider as `openIDProvider`, accepting its ID tokens for the client ID and `global.identity.kubernetes.audiences` |
 
 The trusted issuers and their CAs are trust anchors: whoever can change them can get
 tokens accepted. Set them only from the release's own values or from a GitOps-managed
 ConfigMap in a namespace only installation administrators write.
+
+## Authorization policy
+
+The default requires access tokens issued for the protected resource. Signing in
+through Dex or Google does not automatically make that provider a trusted issuer
+for inbound bearers. Inbound bearer access tokens must name the resource as
+their audience. With the authorization server enabled, trusted issuers can also
+validate RFC 8693 subject tokens for exchange, whose audiences can differ.
+These settings use mcp-oauth's existing validation;
+the chart implements no token validation or OAuth endpoints itself.
+
+Dynamic Client Registration is off by default; Client ID Metadata Documents are
+on. Enable registration explicitly for a client that needs it. MCP permits Dynamic
+Client Registration but does not require every authorization server to offer it.
+
+The platform's existing direct ID-token login is available explicitly:
+
+```yaml
+oauth:
+  resourceServer:
+    requireResourceAccessTokens: false
+```
+
+That compatibility mode accepts tokens issued for the upstream sign-in client and
+the configured Kubernetes audiences. It does not satisfy MCP's requirement that
+bearer access tokens be issued for the MCP server. A new consumer should use the
+default and obtain a token for its resource. A chart migrating existing clients
+must choose its compatibility policy explicitly.
+
+The requirements are in [MCP authorization security considerations](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/authorization/security-considerations.mdx)
+and [RFC 8707 section 2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2).
+
+## Names and contracts
+
+Chart keys configure mcp-oauth; they are not OAuth metadata sent on the wire.
+
+| Chart term | Source and meaning |
+| --- | --- |
+| `resourceServer`, `authorizationServer` | RFC 6749 section 1.1 roles; the upstream provider is a separate OpenID Provider |
+| `resource`, `authorizationServers` | RFC 9728 protected resource metadata fields `resource` and `authorization_servers` |
+| `dynamicClientRegistration`, `initialAccessToken` | RFC 7591 registration and its initial access token |
+| `clientIDMetadataDocuments` | MCP Client ID Metadata Documents; URL client identifiers |
+| `clientConfiguration` | RFC 7592 client configuration endpoint |
+| `trustedIssuers`, `jwksURI`, `openIDProvider`, `requireResourceAccessTokens` | mcp-oauth configuration names, not standardized OAuth metadata fields; `openIDProvider` marks an accepted provider ID token for application context |
+| `secretKeyRef`, `configMapKeyRef` | Kubernetes key references in the release namespace |
+
+The supported upstream types are Dex and Google. Google has a fixed issuer;
+`upstream.issuer` cannot select another provider under that type.
 
 ## Checks at render time
 

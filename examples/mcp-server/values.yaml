@@ -1,6 +1,7 @@
 image:
-  repository: gsoci.azurecr.io/giantswarm/mcp-server
-  tag: ""
+  registry: example.invalid
+  name: mcp-server
+  tag: "0.1.0"
 
 # -- Shared with the platform; the library reads `global.domain` and
 # `global.identity`.

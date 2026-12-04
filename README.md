@@ -54,8 +54,13 @@ Call the templates in the server's Deployment, with the root context:
         {{- include "helm-mcp-lib.oauth.volumes" . | nindent 8 }}
 ```
 
-[`examples/mcp-server`](examples/mcp-server) is a complete chart, and
+[`examples/mcp-server`](examples/mcp-server) is a rendering fixture with a placeholder
+image under `example.invalid`; select a released server image before deployment.
 [docs/oauth.md](docs/oauth.md) lists what the templates render.
+
+The default requires resource-bound access tokens and disables Dynamic Client
+Registration. Existing direct ID-token login requires an explicit compatibility
+setting; see [authorization policy](docs/oauth.md#authorization-policy).
 
 ## Development
 
