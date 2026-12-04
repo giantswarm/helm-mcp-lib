@@ -10,11 +10,12 @@ set:
   oauth:
     enabled: false
 tests:
-  - it: passes the restricted Pod Security Standard without a user ID
+  - it: passes the restricted Pod Security Standard without a user ID, with a group that reads the Secrets
     asserts:
       - equal:
           path: spec.template.spec.securityContext
           value:
+            fsGroup: 1000
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
@@ -40,6 +41,7 @@ tests:
       - equal:
           path: spec.template.spec.securityContext
           value:
+            fsGroup: 1000
             runAsNonRoot: true
             runAsUser: 65532
             runAsGroup: 65532

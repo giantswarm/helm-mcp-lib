@@ -1,50 +1,5 @@
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: {{ include "helm-mcp-lib.fullname" . }}
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "helm-mcp-lib.labels" . | nindent 4 }}
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      {{- include "helm-mcp-lib.selectorLabels" . | nindent 6 }}
-  template:
-    metadata:
-      labels:
-        {{- include "helm-mcp-lib.labels" . | nindent 8 }}
-    spec:
-      serviceAccountName: {{ include "helm-mcp-lib.serviceAccountName" . }}
-      securityContext:
-        {{- include "helm-mcp-lib.podSecurityContext" . | nindent 8 }}
-      containers:
-        - name: server
-          image: "{{ .Values.image.registry }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
-          ports:
-            - name: http
-              containerPort: 8080
-            {{- with include "helm-mcp-lib.metrics.values" . | fromJson }}
-            {{- if .enabled }}
-            - name: metrics
-              containerPort: {{ int .port }}
-            {{- end }}
-            {{- end }}
-          securityContext:
-            {{- include "helm-mcp-lib.securityContext" . | nindent 12 }}
-          {{- include "helm-mcp-lib.probes" . | nindent 10 }}
-          resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              cpu: 100m
-              memory: 128Mi
-          env:
-            {{- include "helm-mcp-lib.oauth.env" . | nindent 12 }}
-            {{- include "helm-mcp-lib.mcp.env" . | nindent 12 }}
-            {{- include "helm-mcp-lib.observability.env" . | nindent 12 }}
-          volumeMounts:
-            {{- include "helm-mcp-lib.oauth.volumeMounts" . | nindent 12 }}
-      volumes:
-        {{- include "helm-mcp-lib.oauth.volumes" . | nindent 8 }}
+{{- $env := list -}}
+{{- with .Values.upstream -}}
+{{- $env = append $env (dict "name" "UPSTREAM_URL" "value" .) -}}
+{{- end -}}
+{{ include "helm-mcp-lib.deployment" (dict "ctx" . "env" $env "podAnnotations" (dict "checksum/upstream" (.Values.upstream | sha256sum))) }}

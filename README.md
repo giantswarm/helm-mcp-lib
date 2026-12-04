@@ -17,7 +17,8 @@ It also renders the objects' names and labels, the Service, the ServiceAccount, 
 HTTPRoute, the ServiceMonitor, muster's MCPServer and the network policies
 ([docs/objects.md](docs/objects.md)), the pod's security contexts, probes and
 mcp-toolkit's origin policy ([docs/pod.md](docs/pod.md)), and the OpenTelemetry
-environment ([docs/observability.md](docs/observability.md)).
+environment ([docs/observability.md](docs/observability.md)), and the whole
+Deployment built from them ([docs/workload.md](docs/workload.md)).
 
 ## Usage
 
@@ -58,21 +59,15 @@ values:
   - values.yaml
 ```
 
-Call the templates in the server's Deployment, with the root context:
+Render the Deployment with the root context:
 
 ```yaml
-    spec:
-      securityContext:
-        fsGroup: 1000
-      containers:
-        - name: server
-          env:
-            {{- include "helm-mcp-lib.oauth.env" . | nindent 12 }}
-          volumeMounts:
-            {{- include "helm-mcp-lib.oauth.volumeMounts" . | nindent 12 }}
-      volumes:
-        {{- include "helm-mcp-lib.oauth.volumes" . | nindent 8 }}
+# templates/deployment.yaml
+{{ include "helm-mcp-lib.deployment" . }}
 ```
+
+or call its parts, such as `helm-mcp-lib.oauth.env`, in a Deployment of the chart's
+own ([docs/workload.md](docs/workload.md)).
 
 [`examples/mcp-server`](examples/mcp-server) is a rendering fixture with a placeholder
 image under `example.invalid`; select a released server image before deployment.
