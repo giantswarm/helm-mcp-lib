@@ -5592,6 +5592,18 @@
                         }
                     }
                 },
+                "downstream": {
+                    "type": "object",
+                    "description": "Calls the server makes downstream with the caller's token.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean",
+                            "description": "Call the Kubernetes API as the caller: every request presents the caller's token, so the caller's RBAC governs, and the server holds no Kubernetes permissions of its own. The apiserver must trust the issuer and the token's audience. helm-mcp-lib renders nothing for it; the server's chart passes it to the server's own flag.",
+                            "default": false
+                        }
+                    }
+                },
                 "enabled": {
                     "type": "boolean",
                     "description": "Render the OAuth environment, volume and mount. False renders no OAuth configuration; the application controls whether authentication is enabled.",
@@ -6388,6 +6400,178 @@
                 }
             }
         },
+        "values.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "title": "helm-mcp-lib values",
+            "description": "Every value helm-mcp-lib reads from the chart that depends on it. A chart's own schema references this one at its root and closes the root with unevaluatedProperties: false, so its values are these plus the chart's own.",
+            "properties": {
+                "affinity": {
+                    "$ref": "#/$defs/affinity.schema.json"
+                },
+                "args": {
+                    "$ref": "#/$defs/args.schema.json"
+                },
+                "autoscaling": {
+                    "$ref": "#/$defs/autoscaling.schema.json"
+                },
+                "ciliumNetworkPolicy": {
+                    "$ref": "#/$defs/ciliumNetworkPolicy.schema.json"
+                },
+                "extraArgs": {
+                    "$ref": "#/$defs/extraArgs.schema.json"
+                },
+                "extraContainers": {
+                    "$ref": "#/$defs/extraContainers.schema.json"
+                },
+                "extraEnv": {
+                    "$ref": "#/$defs/extraEnv.schema.json"
+                },
+                "extraEnvFrom": {
+                    "$ref": "#/$defs/extraEnvFrom.schema.json"
+                },
+                "fullnameOverride": {
+                    "type": "string",
+                    "description": "Replaces the whole object name.",
+                    "default": ""
+                },
+                "global": {
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "description": "Values shared with the platform. helm-mcp-lib reads global.domain, global.identity, global.gatewayApi and global.observability.",
+                    "additionalProperties": true
+                },
+                "goSettings": {
+                    "$ref": "#/$defs/goSettings.schema.json"
+                },
+                "helm-mcp-lib": {
+                    "type": "object",
+                    "title": "Library chart",
+                    "description": "The key Helm adds for the helm-mcp-lib dependency. Its templates read the chart's own values, not this.",
+                    "additionalProperties": true
+                },
+                "httpRoute": {
+                    "$ref": "#/$defs/httpRoute.schema.json"
+                },
+                "image": {
+                    "$ref": "#/$defs/image.schema.json"
+                },
+                "imagePullSecrets": {
+                    "$ref": "#/$defs/imagePullSecrets.schema.json"
+                },
+                "initContainers": {
+                    "$ref": "#/$defs/initContainers.schema.json"
+                },
+                "lifecycle": {
+                    "$ref": "#/$defs/lifecycle.schema.json"
+                },
+                "livenessProbe": {
+                    "$ref": "#/$defs/livenessProbe.schema.json"
+                },
+                "mcp": {
+                    "$ref": "#/$defs/mcp.schema.json"
+                },
+                "muster": {
+                    "type": "object",
+                    "description": "The server's registration with muster.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "mcpServer": {
+                            "$ref": "#/$defs/musterMCPServer.schema.json"
+                        }
+                    }
+                },
+                "nameOverride": {
+                    "type": "string",
+                    "description": "Replaces the chart's name in object names and labels.",
+                    "default": ""
+                },
+                "networkPolicy": {
+                    "$ref": "#/$defs/networkPolicy.schema.json"
+                },
+                "nodeSelector": {
+                    "$ref": "#/$defs/nodeSelector.schema.json"
+                },
+                "oauth": {
+                    "$ref": "#/$defs/oauth.schema.json"
+                },
+                "observability": {
+                    "type": "object",
+                    "description": "The server's metrics endpoint and OpenTelemetry export.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "metrics": {
+                            "$ref": "#/$defs/metrics.schema.json"
+                        },
+                        "otel": {
+                            "$ref": "#/$defs/otel.schema.json"
+                        }
+                    }
+                },
+                "podAnnotations": {
+                    "$ref": "#/$defs/podAnnotations.schema.json"
+                },
+                "podDisruptionBudget": {
+                    "$ref": "#/$defs/podDisruptionBudget.schema.json"
+                },
+                "podLabels": {
+                    "$ref": "#/$defs/podLabels.schema.json"
+                },
+                "podSecurityContext": {
+                    "$ref": "#/$defs/podSecurityContext.schema.json"
+                },
+                "priorityClassName": {
+                    "$ref": "#/$defs/priorityClassName.schema.json"
+                },
+                "readinessProbe": {
+                    "$ref": "#/$defs/readinessProbe.schema.json"
+                },
+                "replicaCount": {
+                    "$ref": "#/$defs/replicaCount.schema.json"
+                },
+                "resources": {
+                    "$ref": "#/$defs/resources.schema.json"
+                },
+                "revisionHistoryLimit": {
+                    "$ref": "#/$defs/revisionHistoryLimit.schema.json"
+                },
+                "securityContext": {
+                    "$ref": "#/$defs/securityContext.schema.json"
+                },
+                "service": {
+                    "$ref": "#/$defs/service.schema.json"
+                },
+                "serviceAccount": {
+                    "$ref": "#/$defs/serviceAccount.schema.json"
+                },
+                "startupProbe": {
+                    "$ref": "#/$defs/startupProbe.schema.json"
+                },
+                "strategy": {
+                    "$ref": "#/$defs/strategy.schema.json"
+                },
+                "terminationGracePeriodSeconds": {
+                    "$ref": "#/$defs/terminationGracePeriodSeconds.schema.json"
+                },
+                "tolerations": {
+                    "$ref": "#/$defs/tolerations.schema.json"
+                },
+                "topologySpreadConstraints": {
+                    "$ref": "#/$defs/topologySpreadConstraints.schema.json"
+                },
+                "verticalPodAutoscaler": {
+                    "$ref": "#/$defs/verticalPodAutoscaler.schema.json"
+                },
+                "volumeMounts": {
+                    "$ref": "#/$defs/volumeMounts.schema.json"
+                },
+                "volumes": {
+                    "$ref": "#/$defs/volumes.schema.json"
+                }
+            }
+        },
         "verticalPodAutoscaler.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
@@ -6777,279 +6961,21 @@
             "default": []
         }
     },
+    "$ref": "#/$defs/values.schema.json",
     "type": "object",
-    "additionalProperties": false,
     "properties": {
-        "affinity": {
-            "$ref": "#/$defs/affinity.schema.json",
-            "type": "object",
-            "description": "The pod's affinity.",
-            "unevaluatedProperties": false
-        },
-        "args": {
-            "$ref": "#/$defs/args.schema.json",
-            "type": "array",
-            "description": "The server's arguments, set by the chart; the image's command runs them."
-        },
-        "autoscaling": {
-            "$ref": "#/$defs/autoscaling.schema.json",
-            "type": "object",
-            "description": "The HorizontalPodAutoscaler; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "ciliumNetworkPolicy": {
-            "$ref": "#/$defs/ciliumNetworkPolicy.schema.json",
-            "type": "object",
-            "description": "The cilium.io/v2 CiliumNetworkPolicy; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "extraArgs": {
-            "$ref": "#/$defs/extraArgs.schema.json",
-            "type": "array",
-            "description": "Arguments appended after args and the chart's own."
-        },
-        "extraContainers": {
-            "$ref": "#/$defs/extraContainers.schema.json",
-            "type": "array",
-            "description": "Containers beside the server, e.g. a sidecar."
-        },
-        "extraEnv": {
-            "$ref": "#/$defs/extraEnv.schema.json",
-            "type": "array",
-            "description": "Variables appended to the server container's env; a name already rendered by the library or the chart is replaced."
-        },
-        "extraEnvFrom": {
-            "$ref": "#/$defs/extraEnvFrom.schema.json",
-            "type": "array",
-            "description": "The server container's envFrom sources."
-        },
-        "fullnameOverride": {
-            "type": "string",
-            "description": "Replaces the whole object name."
-        },
         "global": {
-            "type": "object",
-            "description": "Shared with the platform; the library reads `global.domain` and `global.identity`.",
-            "additionalProperties": true
-        },
-        "goSettings": {
-            "$ref": "#/$defs/goSettings.schema.json",
-            "type": "object",
-            "description": "The Go runtime's GOMEMLIMIT and GOGC; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "helm-mcp-lib": {
-            "type": "object",
-            "title": "Library chart",
-            "additionalProperties": true
-        },
-        "httpRoute": {
-            "$ref": "#/$defs/httpRoute.schema.json",
-            "type": "object",
-            "description": "The Gateway API HTTPRoute; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "image": {
-            "$ref": "#/$defs/image.schema.json",
-            "type": "object",
-            "description": "The server's image; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "imagePullSecrets": {
-            "$ref": "#/$defs/imagePullSecrets.schema.json",
-            "type": "array",
-            "description": "Secrets the kubelet pulls the images with."
-        },
-        "initContainers": {
-            "$ref": "#/$defs/initContainers.schema.json",
-            "type": "array",
-            "description": "The pod's init containers."
-        },
-        "lifecycle": {
-            "$ref": "#/$defs/lifecycle.schema.json",
-            "type": "object",
-            "description": "The server container's lifecycle hooks.",
-            "unevaluatedProperties": false
-        },
-        "livenessProbe": {
-            "$ref": "#/$defs/livenessProbe.schema.json",
-            "type": "object",
-            "description": "The server container's liveness probe; helm-mcp-lib merges it over /healthz on the http port.",
-            "unevaluatedProperties": false
-        },
-        "mcp": {
-            "$ref": "#/$defs/mcp.schema.json",
-            "type": "object",
-            "description": "The MCP endpoint; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "muster": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-                "mcpServer": {
-                    "$ref": "#/$defs/musterMCPServer.schema.json",
-                    "type": "object",
-                    "description": "The muster MCPServer; helm-mcp-lib fills in every key left out.",
-                    "unevaluatedProperties": false
-                }
-            }
-        },
-        "nameOverride": {
-            "type": "string",
-            "description": "Replaces the chart's name in object names and labels."
-        },
-        "networkPolicy": {
-            "$ref": "#/$defs/networkPolicy.schema.json",
-            "type": "object",
-            "description": "The networking.k8s.io/v1 NetworkPolicy; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "nodeSelector": {
-            "$ref": "#/$defs/nodeSelector.schema.json",
-            "type": "object",
-            "description": "The pod's nodeSelector.",
-            "unevaluatedProperties": false
-        },
-        "oauth": {
-            "$ref": "#/$defs/oauth.schema.json",
-            "type": "object",
-            "description": "mcp-oauth settings; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "observability": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-                "metrics": {
-                    "$ref": "#/$defs/metrics.schema.json",
-                    "type": "object",
-                    "description": "The metrics endpoint and its ServiceMonitor; helm-mcp-lib fills in every key left out.",
-                    "unevaluatedProperties": false
-                },
-                "otel": {
-                    "$ref": "#/$defs/otel.schema.json",
-                    "type": "object",
-                    "description": "The OpenTelemetry trace export; helm-mcp-lib fills in every key left out.",
-                    "unevaluatedProperties": false
-                }
-            }
-        },
-        "podAnnotations": {
-            "$ref": "#/$defs/podAnnotations.schema.json",
-            "type": "object",
-            "description": "Annotations of the pod, beside those the chart adds.",
-            "unevaluatedProperties": false
-        },
-        "podDisruptionBudget": {
-            "$ref": "#/$defs/podDisruptionBudget.schema.json",
-            "type": "object",
-            "description": "The PodDisruptionBudget, while there is more than one replica; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "podLabels": {
-            "$ref": "#/$defs/podLabels.schema.json",
-            "type": "object",
-            "description": "Labels of the pod, beside the chart's labels.",
-            "unevaluatedProperties": false
-        },
-        "podSecurityContext": {
-            "$ref": "#/$defs/podSecurityContext.schema.json",
-            "type": "object",
-            "description": "The pod's securityContext; helm-mcp-lib merges it over its restricted default.",
-            "unevaluatedProperties": false
-        },
-        "priorityClassName": {
-            "$ref": "#/$defs/priorityClassName.schema.json",
-            "type": "string",
-            "description": "The pod's priorityClassName; empty sets none."
-        },
-        "readinessProbe": {
-            "$ref": "#/$defs/readinessProbe.schema.json",
-            "type": "object",
-            "description": "The server container's readiness probe; helm-mcp-lib merges it over /readyz on the http port.",
-            "unevaluatedProperties": false
-        },
-        "replicaCount": {
-            "$ref": "#/$defs/replicaCount.schema.json",
-            "type": "integer"
-        },
-        "resources": {
-            "$ref": "#/$defs/resources.schema.json",
-            "type": "object",
-            "description": "The server container's resources.",
-            "unevaluatedProperties": false
-        },
-        "revisionHistoryLimit": {
-            "$ref": "#/$defs/revisionHistoryLimit.schema.json",
-            "type": "integer"
-        },
-        "securityContext": {
-            "$ref": "#/$defs/securityContext.schema.json",
-            "type": "object",
-            "description": "The server container's securityContext; helm-mcp-lib merges it over its restricted default.",
-            "unevaluatedProperties": false
-        },
-        "service": {
-            "$ref": "#/$defs/service.schema.json",
-            "type": "object",
-            "description": "The Service; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "serviceAccount": {
-            "$ref": "#/$defs/serviceAccount.schema.json",
-            "type": "object",
-            "description": "The ServiceAccount; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "startupProbe": {
-            "$ref": "#/$defs/startupProbe.schema.json",
-            "type": "object",
-            "description": "The server container's startup probe; helm-mcp-lib merges it over /healthz on the http port.",
-            "unevaluatedProperties": false
-        },
-        "strategy": {
-            "$ref": "#/$defs/strategy.schema.json",
-            "type": "object",
-            "description": "The Deployment's update strategy; empty uses Kubernetes's RollingUpdate default.",
-            "unevaluatedProperties": false
-        },
-        "terminationGracePeriodSeconds": {
-            "$ref": "#/$defs/terminationGracePeriodSeconds.schema.json",
             "type": [
-                "integer",
+                "object",
                 "null"
-            ]
-        },
-        "tolerations": {
-            "$ref": "#/$defs/tolerations.schema.json",
-            "type": "array",
-            "description": "The pod's tolerations."
-        },
-        "topologySpreadConstraints": {
-            "$ref": "#/$defs/topologySpreadConstraints.schema.json",
-            "type": "array",
-            "description": "The pod's topologySpreadConstraints."
+            ],
+            "description": "Global values shared between all subcharts",
+            "$comment": "Added automatically by 'helm schema' to allow this chart to be used as a Helm dependency, as this schema would otherwise not allow Helm's special 'global' values key."
         },
         "upstream": {
             "type": "string",
             "description": "The backend the example server calls. The chart renders it as UPSTREAM_URL and passes it to helm-mcp-lib.deployment, with a checksum annotation."
-        },
-        "verticalPodAutoscaler": {
-            "$ref": "#/$defs/verticalPodAutoscaler.schema.json",
-            "type": "object",
-            "description": "The VerticalPodAutoscaler; helm-mcp-lib fills in every key left out.",
-            "unevaluatedProperties": false
-        },
-        "volumeMounts": {
-            "$ref": "#/$defs/volumeMounts.schema.json",
-            "type": "array",
-            "description": "Mounts of the server container beside the library's and the chart's. A mount at /tmp replaces the library's emptyDir."
-        },
-        "volumes": {
-            "$ref": "#/$defs/volumes.schema.json",
-            "type": "array",
-            "description": "Pod volumes beside the library's and the chart's."
         }
-    }
+    },
+    "unevaluatedProperties": false
 }

@@ -1,6 +1,5 @@
 # yaml-language-server: $schema=https://github.com/losisin/helm-values-schema-json/raw/refs/heads/main/config.schema.json
 values:
-  - schema.values.yaml
   - values.yaml
 draft: 2020
 indent: 4
@@ -11,4 +10,4 @@ bundleWithoutID: true
 useHelmDocs: true
 noAdditionalProperties: true
 schemaRoot:
-  additionalProperties: false
+  ref: ../../helm/helm-mcp-lib/schemas/values.schema.json

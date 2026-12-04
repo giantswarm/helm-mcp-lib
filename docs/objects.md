@@ -72,16 +72,8 @@ The Service targets the container ports named `http` and `metrics`, then appends
 | `observability.metrics.enabled` | `true` |
 | `observability.metrics.port` | `9464` |
 
-[`schemas/service.schema.json`](../helm/helm-mcp-lib/schemas/service.schema.json) and
-[`schemas/metrics.schema.json`](../helm/helm-mcp-lib/schemas/metrics.schema.json)
-describe each key. A chart declares them in its `values.yaml`:
-
-```yaml
-service: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/service.schema.json; skipProperties: true
-
-observability:
-  metrics: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/metrics.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).
 
 ## ServiceAccount
 
@@ -96,12 +88,8 @@ observability:
 `helm create`. A server that calls the Kubernetes API sets
 `automountServiceAccountToken` in its pod spec, which takes precedence.
 
-[`schemas/serviceAccount.schema.json`](../helm/helm-mcp-lib/schemas/serviceAccount.schema.json)
-describes each key:
-
-```yaml
-serviceAccount: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/serviceAccount.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).
 
 ## HTTPRoute
 
@@ -136,12 +124,8 @@ httpRoute:
 | `httpRoute.annotations` | `{}` |
 | `httpRoute.labels` | `{}`, after the library's labels |
 
-[`schemas/httpRoute.schema.json`](../helm/helm-mcp-lib/schemas/httpRoute.schema.json)
-describes each key:
-
-```yaml
-httpRoute: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/httpRoute.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).
 
 ## ServiceMonitor
 
@@ -193,16 +177,8 @@ schema for each.
 | `muster.mcpServer.auth.forwardIdentity` | `false` |
 | `muster.mcpServer.auth.providerApps`, `authorizationServer`, `grantScope`, `principalAudience`, `tokenExchange`, `sigv4` | none |
 
-[`schemas/musterMCPServer.schema.json`](../helm/helm-mcp-lib/schemas/musterMCPServer.schema.json)
-and [`schemas/mcp.schema.json`](../helm/helm-mcp-lib/schemas/mcp.schema.json) describe
-each key:
-
-```yaml
-mcp: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/mcp.schema.json; skipProperties: true
-
-muster:
-  mcpServer: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/musterMCPServer.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).
 
 ## NetworkPolicy and CiliumNetworkPolicy
 
@@ -252,15 +228,5 @@ ciliumNetworkPolicy:
               protocol: TCP
 ```
 
-[`schemas/networkPolicy.schema.json`](../helm/helm-mcp-lib/schemas/networkPolicy.schema.json)
-and [`schemas/ciliumNetworkPolicy.schema.json`](../helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json)
-describe each key. A NetworkPolicy rule is checked against the Kubernetes schema
-the charts pin (v1.33.1), a CiliumNetworkPolicy rule against the CRD of the oldest
-Cilium the fleet runs (v1.20.2), so a field newer than that is refused until the
-pin moves:
-
-```yaml
-networkPolicy: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/networkPolicy.schema.json; skipProperties: true
-
-ciliumNetworkPolicy: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).

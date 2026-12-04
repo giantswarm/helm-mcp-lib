@@ -88,10 +88,5 @@ pod forwards to a loopback listener and keeps the original `Host`.
 Kubernetes schemas the charts pin (v1.33.1), with the library's default. The `mcp`
 keys are in [`mcp.schema.json`](../helm/helm-mcp-lib/schemas/mcp.schema.json).
 
-```yaml
-podSecurityContext: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/podSecurityContext.schema.json; skipProperties: true
-securityContext: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/securityContext.schema.json; skipProperties: true
-livenessProbe: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/livenessProbe.schema.json; skipProperties: true
-readinessProbe: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/readinessProbe.schema.json; skipProperties: true
-startupProbe: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/startupProbe.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).

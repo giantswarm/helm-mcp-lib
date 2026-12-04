@@ -67,8 +67,5 @@ Off`, or its `updateMode` must be `Off`.
 
 ## Schemas
 
-```yaml
-autoscaling: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/autoscaling.schema.json; skipProperties: true
-podDisruptionBudget: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/podDisruptionBudget.schema.json; skipProperties: true
-verticalPodAutoscaler: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/verticalPodAutoscaler.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).
