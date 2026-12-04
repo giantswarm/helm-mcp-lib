@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/giantswarm/mcp-oauth v1.26.0
 	github.com/go-jose/go-jose/v4 v4.1.9
-	github.com/mark3labs/mcp-go v1.6.0
+	github.com/mark3labs/mcp-go v1.7.0
 	github.com/stretchr/testify v1.12.1
 	go.yaml.in/yaml/v3 v3.0.6
 )
