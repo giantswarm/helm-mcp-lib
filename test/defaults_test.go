@@ -46,6 +46,7 @@ var parts = map[string]string{
 	"autoscaling.schema.json":                   "helm-mcp-lib.autoscaling.values",
 	"podDisruptionBudget.schema.json":           "helm-mcp-lib.podDisruptionBudget.values",
 	"verticalPodAutoscaler.schema.json":         "helm-mcp-lib.verticalPodAutoscaler.values",
+	"goSettings.schema.json":                    "helm-mcp-lib.workload.value:goSettings",
 	"affinity.schema.json":                      "helm-mcp-lib.workload.value:affinity",
 	"topologySpreadConstraints.schema.json":     "helm-mcp-lib.workload.value:topologySpreadConstraints",
 	"priorityClassName.schema.json":             "helm-mcp-lib.workload.value:priorityClassName",

@@ -78,7 +78,9 @@ and tempo-distributed.
 | `image.pullPolicy` | `IfNotPresent` |
 | `imagePullSecrets` | `[]` |
 | `podAnnotations`, `podLabels` | `{}` |
-| `resources` | `{}` |
+| `resources` | requests `cpu: 50m`, `memory: 128Mi`, `ephemeral-storage: 64Mi`; limits `cpu: 500m`, `memory: 256Mi`, `ephemeral-storage: 256Mi` |
+| `goSettings.goMemLimitFactor` | `0.85` |
+| `goSettings.gogc` | `80` |
 | `nodeSelector`, `affinity` | `{}` |
 | `tolerations`, `topologySpreadConstraints` | `[]` |
 | `priorityClassName` | `""` |
@@ -90,6 +92,23 @@ and tempo-distributed.
 | `initContainers`, `extraContainers` | `[]` |
 
 A map value is merged over the library's default; any other value replaces it.
+
+## Resources and the Go runtime
+
+The default `resources` cover the managers' 7-day p99 usage on gazelle and graveler
+(measured 2026-12-04: under 90 MiB of memory and 6 millicores of CPU) with room to
+spare. A chart whose server needs more, such as muster, sets its own; `resources`
+is merged over the default, so a chart sets only what differs. `/tmp` counts
+against `ephemeral-storage`.
+
+As tempo-distributed does, the library sets `GOMEMLIMIT` to
+`goSettings.goMemLimitFactor` of the memory limit, so the garbage collector works
+harder before the kernel kills the container, and `GOGC` to `goSettings.gogc`. `0`
+leaves either out, and a variable of the same name in `extraEnv` replaces it.
+`GOMAXPROCS` needs nothing: Go 1.25 and later read the container's CPU limit. A
+VerticalPodAutoscaler moves requests only by default
+([docs/autoscaling.md](autoscaling.md)), so the limit, and `GOMEMLIMIT`, stay as
+set.
 
 ## Schemas
 

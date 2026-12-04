@@ -1,0 +1,101 @@
+suite: Go runtime and resources
+templates:
+  - templates/deployment.yaml
+release:
+  name: r
+  namespace: ns
+set:
+  global:
+    domain: example.com
+  oauth:
+    enabled: false
+tests:
+  - it: requests and limits what the managers use, with room to spare
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 256Mi
+  - it: sets GOMEMLIMIT to 85% of the memory limit, and GOGC
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 217MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOGC
+            value: "80"
+  - it: merges the chart's resources over the default and follows its memory limit
+    set:
+      resources:
+        limits:
+          memory: 1Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 128Mi
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 870MiB
+  - it: reads a memory limit in decimal units or bytes
+    set:
+      resources:
+        limits:
+          memory: 300000000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 243MiB
+  - it: refuses a memory limit it cannot read
+    set:
+      resources:
+        limits:
+          memory: one gigabyte
+    asserts:
+      - failedTemplate: {}
+  - it: leaves both out at 0
+    set:
+      goSettings:
+        goMemLimitFactor: 0
+        gogc: 0
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOGC
+          any: true
+  - it: lets extraEnv replace GOMEMLIMIT
+    set:
+      extraEnv:
+        - name: GOMEMLIMIT
+          value: 100MiB
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 100MiB
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 217MiB
