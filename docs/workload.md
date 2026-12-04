@@ -114,20 +114,5 @@ set.
 
 Each value has a fragment below [`schemas/`](../helm/helm-mcp-lib/schemas), a
 Kubernetes schema the charts pin (v1.33.1) where there is one, with the library's
-default. A map or list value is declared in `values.yaml`:
-
-```yaml
-image: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/image.schema.json; skipProperties: true
-resources: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/resources.schema.json; skipProperties: true
-```
-
-A number declared in `values.yaml` would replace the library's default, so the
-numbers are declared in the values file that only the schema generator reads, with
-a placeholder of the right type:
-
-```yaml
-# schema.values.yaml
-replicaCount: 1  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/replicaCount.schema.json; skipProperties: true
-revisionHistoryLimit: 3  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/revisionHistoryLimit.schema.json; skipProperties: true
-terminationGracePeriodSeconds: 30  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/terminationGracePeriodSeconds.schema.json; skipProperties: true; type: [integer, "null"]
-```
+default. The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).

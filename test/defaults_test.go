@@ -77,6 +77,9 @@ func TestSchemaDefaultsMatchTheLibrary(t *testing.T) {
 	require.NoError(t, err)
 	names := make([]string, 0, len(fragments))
 	for _, fragment := range fragments {
+		if filepath.Base(fragment) == "values.schema.json" {
+			continue
+		}
 		names = append(names, filepath.Base(fragment))
 	}
 	require.ElementsMatch(t, slices.Collect(maps.Keys(parts)), names, "every schema fragment needs its values template in parts")

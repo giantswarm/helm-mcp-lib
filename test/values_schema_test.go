@@ -1,0 +1,73 @@
+package test
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+// TestValuesSchemaReferencesEveryFragment keeps schemas/values.schema.json,
+// the schema a chart references at its root, in step with the fragments: each
+// fragment is referenced once, and nothing else is.
+func TestValuesSchemaReferencesEveryFragment(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(library, "schemas", "values.schema.json"))
+	require.NoError(t, err)
+	var schema map[string]any
+	require.NoError(t, json.Unmarshal(raw, &schema))
+
+	var refs []string
+	var collect func(node any)
+	collect = func(node any) {
+		switch value := node.(type) {
+		case map[string]any:
+			if ref, ok := value["$ref"].(string); ok {
+				refs = append(refs, ref)
+			}
+			for _, child := range value {
+				collect(child)
+			}
+		case []any:
+			for _, child := range value {
+				collect(child)
+			}
+		}
+	}
+	collect(schema)
+
+	fragments, err := filepath.Glob(filepath.Join(library, "schemas", "*.schema.json"))
+	require.NoError(t, err)
+	var names []string
+	for _, fragment := range fragments {
+		if name := filepath.Base(fragment); name != "values.schema.json" {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(refs)
+	slices.Sort(names)
+	require.Equal(t, names, refs)
+}
+
+// TestChartSchemaTakesLibraryKeysAndRefusesOthers renders the example chart,
+// whose values.schema.json references values.schema.json at its root and
+// closes it with unevaluatedProperties: a key helm-mcp-lib reads is accepted
+// although the chart's values.yaml does not name it, an unknown one is refused.
+func TestChartSchemaTakesLibraryKeysAndRefusesOthers(t *testing.T) {
+	helm := os.Getenv("HELM")
+	if helm == "" {
+		helm = "helm"
+	}
+	run(t, helm, "dependency", "update", chart, "--skip-refresh")
+	base := []string{"template", "r", chart, "--set", "oauth.enabled=false"}
+
+	run(t, helm, append(base, "--set", "replicaCount=2", "--set", "observability.otel.endpoint=http://otlp:4317")...)
+
+	command := exec.CommandContext(t.Context(), helm, append(base, "--set", "replicas=2")...)
+	out, err := command.CombinedOutput()
+	require.Error(t, err)
+	require.Contains(t, string(out), "/replicas")
+}

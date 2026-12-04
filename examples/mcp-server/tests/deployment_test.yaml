@@ -391,10 +391,13 @@ tests:
           errorMessage: oauth.authorizationServer.upstream.scopes and connectorID apply to dex only
 
   - it: renders the defaults without an oauth key
-    values:
-      - values/platform.yaml
     set:
-      oauth: null
+      global:
+        domain: example.com
+        identity:
+          issuerUrl: https://dex.example.com
+          clientId: mcp
+          existingSecret: idp
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
