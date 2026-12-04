@@ -1,146 +1,15 @@
-# -- The server's image; helm-mcp-lib fills in every key left out.
-image:  # @schema $ref: ../../helm/helm-mcp-lib/schemas/image.schema.json; skipProperties: true
+# The chart's values are its own keys below plus every key helm-mcp-lib reads,
+# which helm-mcp-lib's schemas/values.schema.json describes and its templates
+# default. values.schema.json references that schema at its root
+# (.schema.yaml schemaRoot.ref), so a library key appears here only to override
+# its default, marked hidden: the library's schema governs it.
+
+# -- The example's image, overriding helm-mcp-lib's default registry and
+# repository.
+image:  # @schema hidden: true
   registry: example.invalid
   repository: mcp-server
-
-# -- Shared with the platform; the library reads `global.domain` and
-# `global.identity`.
-global: {}  # @schema type: object; additionalProperties: true
-
-# -- mcp-oauth settings; helm-mcp-lib fills in every key left out.
-oauth: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/oauth.schema.json; skipProperties: true
-
-# -- The Service; helm-mcp-lib fills in every key left out.
-service: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/service.schema.json; skipProperties: true
-
-# -- The ServiceAccount; helm-mcp-lib fills in every key left out.
-serviceAccount: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/serviceAccount.schema.json; skipProperties: true
-
-# -- The Gateway API HTTPRoute; helm-mcp-lib fills in every key left out.
-httpRoute: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/httpRoute.schema.json; skipProperties: true
-
-observability:
-  # -- The metrics endpoint and its ServiceMonitor; helm-mcp-lib fills in every
-  # key left out.
-  metrics: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/metrics.schema.json; skipProperties: true
-  # -- The OpenTelemetry trace export; helm-mcp-lib fills in every key left out.
-  otel: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/otel.schema.json; skipProperties: true
 
 # -- The backend the example server calls. The chart renders it as UPSTREAM_URL
 # and passes it to helm-mcp-lib.deployment, with a checksum annotation.
 upstream: ""
-
-# -- Replaces the chart's name in object names and labels.
-nameOverride: ""
-
-# -- Replaces the whole object name.
-fullnameOverride: ""
-
-# -- The MCP endpoint; helm-mcp-lib fills in every key left out.
-mcp: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/mcp.schema.json; skipProperties: true
-
-muster:
-  # -- The muster MCPServer; helm-mcp-lib fills in every key left out.
-  mcpServer: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/musterMCPServer.schema.json; skipProperties: true
-
-# -- The networking.k8s.io/v1 NetworkPolicy; helm-mcp-lib fills in every key
-# left out.
-networkPolicy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/networkPolicy.schema.json; skipProperties: true
-
-# -- The cilium.io/v2 CiliumNetworkPolicy; helm-mcp-lib fills in every key left
-# out.
-ciliumNetworkPolicy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json; skipProperties: true
-
-# -- The pod's securityContext; helm-mcp-lib merges it over its restricted
-# default.
-podSecurityContext: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/podSecurityContext.schema.json; skipProperties: true
-
-# -- The server container's securityContext; helm-mcp-lib merges it over its
-# restricted default.
-securityContext: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/securityContext.schema.json; skipProperties: true
-
-# -- The server container's liveness probe; helm-mcp-lib merges it over
-# /healthz on the http port.
-livenessProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/livenessProbe.schema.json; skipProperties: true
-
-# -- The server container's readiness probe; helm-mcp-lib merges it over
-# /readyz on the http port.
-readinessProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/readinessProbe.schema.json; skipProperties: true
-
-# -- The server container's startup probe; helm-mcp-lib merges it over
-# /healthz on the http port.
-startupProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/startupProbe.schema.json; skipProperties: true
-
-# -- The Deployment's update strategy; empty uses Kubernetes's RollingUpdate
-# default.
-strategy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/strategy.schema.json; skipProperties: true
-
-# -- Secrets the kubelet pulls the images with.
-imagePullSecrets: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/imagePullSecrets.schema.json; skipProperties: true
-
-# -- Annotations of the pod, beside those the chart adds.
-podAnnotations: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/podAnnotations.schema.json; skipProperties: true
-
-# -- Labels of the pod, beside the chart's labels.
-podLabels: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/podLabels.schema.json; skipProperties: true
-
-# -- The server container's resources.
-resources: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/resources.schema.json; skipProperties: true
-
-# -- The pod's nodeSelector.
-nodeSelector: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/nodeSelector.schema.json; skipProperties: true
-
-# -- The pod's tolerations.
-tolerations: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/tolerations.schema.json; skipProperties: true
-
-# -- The pod's affinity.
-affinity: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/affinity.schema.json; skipProperties: true
-
-# -- The pod's topologySpreadConstraints.
-topologySpreadConstraints: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/topologySpreadConstraints.schema.json; skipProperties: true
-
-# -- The pod's priorityClassName; empty sets none.
-priorityClassName: ""  # @schema $ref: ../../helm/helm-mcp-lib/schemas/priorityClassName.schema.json; skipProperties: true
-
-# -- The server container's lifecycle hooks.
-lifecycle: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/lifecycle.schema.json; skipProperties: true
-
-# -- The server's arguments, set by the chart; the image's command runs them.
-args: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/args.schema.json; skipProperties: true
-
-# -- Arguments appended after args and the chart's own.
-extraArgs: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/extraArgs.schema.json; skipProperties: true
-
-# -- Variables appended to the server container's env; a name already rendered
-# by the library or the chart is replaced.
-extraEnv: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/extraEnv.schema.json; skipProperties: true
-
-# -- The server container's envFrom sources.
-extraEnvFrom: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/extraEnvFrom.schema.json; skipProperties: true
-
-# -- Pod volumes beside the library's and the chart's.
-volumes: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/volumes.schema.json; skipProperties: true
-
-# -- Mounts of the server container beside the library's and the chart's. A
-# mount at /tmp replaces the library's emptyDir.
-volumeMounts: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/volumeMounts.schema.json; skipProperties: true
-
-# -- The pod's init containers.
-initContainers: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/initContainers.schema.json; skipProperties: true
-
-# -- Containers beside the server, e.g. a sidecar.
-extraContainers: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/extraContainers.schema.json; skipProperties: true
-
-# -- The HorizontalPodAutoscaler; helm-mcp-lib fills in every key left out.
-autoscaling: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/autoscaling.schema.json; skipProperties: true
-
-# -- The PodDisruptionBudget, while there is more than one replica;
-# helm-mcp-lib fills in every key left out.
-podDisruptionBudget: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/podDisruptionBudget.schema.json; skipProperties: true
-
-# -- The VerticalPodAutoscaler; helm-mcp-lib fills in every key left out.
-verticalPodAutoscaler: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/verticalPodAutoscaler.schema.json; skipProperties: true
-
-# -- The Go runtime's GOMEMLIMIT and GOGC; helm-mcp-lib fills in every key left
-# out.
-goSettings: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/goSettings.schema.json; skipProperties: true

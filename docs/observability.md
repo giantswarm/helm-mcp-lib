@@ -58,11 +58,5 @@ The Service and the ServiceMonitor scrape the same port
 
 ## Schema
 
-[`otel.schema.json`](../helm/helm-mcp-lib/schemas/otel.schema.json) describes each
-key:
-
-```yaml
-observability:
-  metrics: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/metrics.schema.json; skipProperties: true
-  otel: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/otel.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).
