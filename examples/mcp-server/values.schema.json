@@ -370,7 +370,7 @@
         },
         "helm-mcp-lib": {
             "type": "object",
-            "description": "Helm adds every dependency's values under its name, a library's too, so a closed schema has to allow the key. Nothing reads it.",
+            "title": "Library chart",
             "additionalProperties": true
         },
         "image": {
