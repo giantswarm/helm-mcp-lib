@@ -31,16 +31,16 @@ func TestRenderedResourceServerProtectsMCPRequests(t *testing.T) {
 	require.NoError(t, err)
 	const keyID = "access-token-key"
 	keys := jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: privateKey.Public(), KeyID: keyID, Algorithm: "RS256", Use: "sig"}}}
-	issuer := httptest.NewTLSServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+	jwksServer := httptest.NewTLSServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(response).Encode(keys); err != nil {
 			t.Errorf("encode JWKS: %v", err)
 		}
 	}))
-	t.Cleanup(issuer.Close)
-	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: issuer.Certificate().Raw})
+	t.Cleanup(jwksServer.Close)
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: jwksServer.Certificate().Raw})
 	values := filepath.Join(t.TempDir(), "values.yaml")
-	require.NoError(t, os.WriteFile(values, []byte("oauth:\n  resourceServer:\n    resource: https://mcp.example.com/mcp\n    trustedIssuers:\n      - issuer: https://issuer.example.com\n        jwksURI: "+issuer.URL+"\n        audiences: [https://mcp.example.com/mcp]\n        certificateAuthority:\n          configMapKeyRef:\n            name: issuer-ca\n            key: ca.crt\n"), 0o600))
+	require.NoError(t, os.WriteFile(values, []byte("oauth:\n  resourceServer:\n    resource: https://mcp.example.com/mcp\n    trustedIssuers:\n      - issuer: https://issuer.example.com\n        jwksURI: "+jwksServer.URL+"\n        audiences: [https://mcp.example.com/mcp]\n        certificateAuthority:\n          configMapKeyRef:\n            name: issuer-ca\n            key: ca.crt\n"), 0o600))
 	run(t, "helm", "dependency", "update", chart, "--skip-refresh")
 	setEnv(t, render(t, "helm", "resource-server.yaml", "-f", values), objects{"configmap/issuer-ca": {"ca.crt": string(ca)}})
 	settings, err := oauthconfig.SettingsFromEnv()
