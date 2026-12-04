@@ -1,0 +1,143 @@
+suite: pod security, probes and the MCP origin policy
+templates:
+  - templates/deployment.yaml
+release:
+  name: r
+  namespace: ns
+set:
+  global:
+    domain: example.com
+  oauth:
+    enabled: false
+tests:
+  - it: passes the restricted Pod Security Standard without a user ID
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+  - it: merges the chart's security contexts over the defaults
+    set:
+      podSecurityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+      securityContext:
+        readOnlyRootFilesystem: false
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          value:
+            - ALL
+  - it: probes mcp-toolkit's health handler on the http port
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 33
+  - it: merges a probe's values and replaces httpGet with another handler
+    set:
+      livenessProbe:
+        periodSeconds: 30
+      readinessProbe:
+        tcpSocket:
+          port: http
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.periodSeconds
+          value: 30
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /healthz
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+  - it: sets no origin policy by default
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value: null
+  - it: passes the allowed hosts and origins to mcp-toolkit
+    set:
+      mcp:
+        allowedHosts:
+          - mcp.example.com
+          - mcp.example.com:8443
+        allowedOrigins:
+          - https://portal.example.com
+          - http://localhost:3000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_ALLOWED_HOSTS
+            value: mcp.example.com,mcp.example.com:8443
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_ALLOWED_ORIGINS
+            value: https://portal.example.com,http://localhost:3000
+  - it: refuses an origin with a path
+    set:
+      mcp:
+        allowedOrigins:
+          - https://portal.example.com/app
+    asserts:
+      - failedTemplate: {}
+  - it: checks the probes against the Kubernetes schema
+    set:
+      livenessProbe:
+        periodSeconds: "10"
+    asserts:
+      - failedTemplate: {}

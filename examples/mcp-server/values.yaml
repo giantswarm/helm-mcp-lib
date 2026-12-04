@@ -44,3 +44,23 @@ networkPolicy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/networkPolicy
 # -- The cilium.io/v2 CiliumNetworkPolicy; helm-mcp-lib fills in every key left
 # out.
 ciliumNetworkPolicy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json; skipProperties: true
+
+# -- The pod's securityContext; helm-mcp-lib merges it over its restricted
+# default.
+podSecurityContext: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/podSecurityContext.schema.json; skipProperties: true
+
+# -- The server container's securityContext; helm-mcp-lib merges it over its
+# restricted default.
+securityContext: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/securityContext.schema.json; skipProperties: true
+
+# -- The server container's liveness probe; helm-mcp-lib merges it over
+# /healthz on the http port.
+livenessProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/livenessProbe.schema.json; skipProperties: true
+
+# -- The server container's readiness probe; helm-mcp-lib merges it over
+# /readyz on the http port.
+readinessProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/readinessProbe.schema.json; skipProperties: true
+
+# -- The server container's startup probe; helm-mcp-lib merges it over
+# /healthz on the http port.
+startupProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/startupProbe.schema.json; skipProperties: true
