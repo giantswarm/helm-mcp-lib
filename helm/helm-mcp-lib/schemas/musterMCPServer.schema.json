@@ -29,7 +29,7 @@
             "additionalProperties": false,
             "properties": {
                 "authorizationServer": {
-                    "description": "AuthorizationServer is an opt-out for backends that don't publish RFC 9728 Protected Resource Metadata. When set, muster's per-server OAuth login flow (core_auth_login) skips PRM probing and uses these values directly. muster logs each override use at INFO so non-compliance is observable. Empty leaves it out.",
+                    "description": "AuthorizationServer is an opt-out for backends that don't publish RFC 9728 Protected Resource Metadata. When set, muster's per-server OAuth login flow (core_auth_login) skips PRM probing and uses these values directly. muster logs each override use at INFO so non-compliance is observable. Empty means unset.",
                     "default": {},
                     "anyOf": [
                         {
@@ -113,12 +113,12 @@
                     "default": false
                 },
                 "forwardToken": {
-                    "description": "ForwardToken enables ID token forwarding for SSO. When true, muster forwards the session's upstream dex ID token (or, for sessions established by a trusted-issuer bearer, that IdP-issued bearer) to this server byte-identical, instead of triggering a separate OAuth flow. Every forwarded token is issued by the IdP (dex); muster is not an identity provider, never signs tokens, and no backend is ever configured to trust a muster JWKS. The downstream server must trust the IdP's issuer/JWKS (e.g. muster's client ID in its TrustedAudiences for forwarded dex ID tokens). Left out while authorizationServer or tokenExchange.enabled is set.",
+                    "description": "ForwardToken enables ID token forwarding for SSO. When true, muster forwards the session's upstream dex ID token (or, for sessions established by a trusted-issuer bearer, that IdP-issued bearer) to this server byte-identical, instead of triggering a separate OAuth flow. Every forwarded token is issued by the IdP (dex); muster is not an identity provider, never signs tokens, and no backend is ever configured to trust a muster JWKS. The downstream server must trust the IdP's issuer/JWKS (e.g. muster's client ID in its TrustedAudiences for forwarded dex ID tokens). Not rendered while authorizationServer or tokenExchange.enabled is set.",
                     "type": "boolean",
                     "default": true
                 },
                 "grantScope": {
-                    "description": "GrantScope decides whom the grant of this server's OAuth sign-in belongs to, whichever authorization server the server uses: the one muster discovers through the server's RFC 9728 Protected Resource Metadata, or the one pinned in AuthorizationServer. `session` (the default) binds the grant to the login session that completed the browser flow. `subject` files it under the person as well, so every later session of the same person -- another client, an agent conversation, a session after a muster restart -- connects with it without a new consent, until the person signs out of the server (`core_auth_logout`). The semantics are those of AuthorizationServer.GrantScope, which a pinned server may set instead; set both only to the same value. Empty leaves it out.",
+                    "description": "GrantScope decides whom the grant of this server's OAuth sign-in belongs to, whichever authorization server the server uses: the one muster discovers through the server's RFC 9728 Protected Resource Metadata, or the one pinned in AuthorizationServer. `session` (the default) binds the grant to the login session that completed the browser flow. `subject` files it under the person as well, so every later session of the same person -- another client, an agent conversation, a session after a muster restart -- connects with it without a new consent, until the person signs out of the server (`core_auth_logout`). The semantics are those of AuthorizationServer.GrantScope, which a pinned server may set instead; set both only to the same value. Empty means unset.",
                     "default": "",
                     "anyOf": [
                         {
@@ -134,7 +134,7 @@
                     ]
                 },
                 "principalAudience": {
-                    "description": "PrincipalAudience is this server's client ID at muster's Dex. Set, the server serves the organization principal of its namespace (muster's aggregator.oauth.server.organizationPrincipals) and no one else: muster reaches it only for calls made as that principal, on the principal's own connection, and refuses every other caller, a person included, without connecting. Empty leaves it out.",
+                    "description": "PrincipalAudience is this server's client ID at muster's Dex. Set, the server serves the organization principal of its namespace (muster's aggregator.oauth.server.organizationPrincipals) and no one else: muster reaches it only for calls made as that principal, on the principal's own connection, and refuses every other caller, a person included, without connecting. Empty means unset.",
                     "default": "",
                     "anyOf": [
                         {
@@ -166,7 +166,7 @@
                     "default": []
                 },
                 "sigv4": {
-                    "description": "SigV4 configures AWS Signature Version 4 request signing. Required when Type is \"sigv4\", and rejected otherwise. Empty leaves it out.",
+                    "description": "SigV4 configures AWS Signature Version 4 request signing. Required when Type is \"sigv4\", and rejected otherwise. Empty means unset.",
                     "default": {},
                     "anyOf": [
                         {
@@ -283,7 +283,7 @@
             "default": false
         },
         "family": {
-            "description": "Family declares that this MCP server is an instance of a family of equivalent servers (for example, multiple kubernetes MCP servers pointed at different clusters). When set, the aggregator exposes tools from all servers in the same family under a single name ({musterPrefix}_{family.name}_{toolName}) with a required parameter (named by family.instanceArg) that selects which instance handles the call. The parameter is always required even for single-instance families so skills written against the family name remain stable as instances are added or removed. When unset, the legacy per-server prefixing applies ({musterPrefix}_{toolPrefix-or-name}_{toolName}). Empty leaves it out.",
+            "description": "Family declares that this MCP server is an instance of a family of equivalent servers (for example, multiple kubernetes MCP servers pointed at different clusters). When set, the aggregator exposes tools from all servers in the same family under a single name ({musterPrefix}_{family.name}_{toolName}) with a required parameter (named by family.instanceArg) that selects which instance handles the call. The parameter is always required even for single-instance families so skills written against the family name remain stable as instances are added or removed. When unset, the legacy per-server prefixing applies ({musterPrefix}_{toolPrefix-or-name}_{toolName}). Empty means unset.",
             "default": {},
             "anyOf": [
                 {
@@ -417,7 +417,7 @@
             "default": 0
         },
         "toolPrefix": {
-            "description": "ToolPrefix is an optional prefix that will be prepended to all tool names provided by this MCP server. This helps avoid naming conflicts when multiple servers provide tools with similar names. Empty leaves it out.",
+            "description": "ToolPrefix is an optional prefix that will be prepended to all tool names provided by this MCP server. This helps avoid naming conflicts when multiple servers provide tools with similar names. Empty means unset.",
             "default": "",
             "anyOf": [
                 {

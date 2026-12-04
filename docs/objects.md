@@ -151,8 +151,7 @@ http://<fullname>.<namespace>.svc.cluster.local:<service.port><mcp.path>` come f
 the library. Every other field of `muster.mcpServer` is the
 [MCPServer](https://github.com/giantswarm/muster) spec field of the same name, written
 as given; muster's CRD validates them, and the values schema carries the CRD's own
-schema for each. `args`, `command` and `env` are left out because they configure a
-stdio server, and `meta` because `requestMeta` replaces it.
+schema for each.
 
 | Value | Default |
 | --- | --- |
@@ -163,7 +162,7 @@ stdio server, and `meta` because `requestMeta` replaces it.
 | `muster.mcpServer.autoStart` | `true` |
 | `muster.mcpServer.suspended` | `false` |
 | `muster.mcpServer.timeout` | `0`, muster's default |
-| `muster.mcpServer.description`, `toolPrefix`, `approval`, `family`, `headers`, `headersFrom`, `requestMeta`, `progress` | left out |
+| `muster.mcpServer.description`, `toolPrefix`, `approval`, `family`, `headers`, `headersFrom`, `requestMeta`, `progress` | none |
 | `mcp.path` | `/mcp` |
 
 `spec.auth` renders while `oauth.enabled`:
@@ -171,10 +170,10 @@ stdio server, and `meta` because `requestMeta` replaces it.
 | Value | Default |
 | --- | --- |
 | `muster.mcpServer.auth.type` | `oauth` |
-| `muster.mcpServer.auth.forwardToken` | `true`; left out while `authorizationServer` or `tokenExchange.enabled` is set, which the CRD does not combine with it |
+| `muster.mcpServer.auth.forwardToken` | `true`; not rendered while `authorizationServer` or `tokenExchange.enabled` is set, which the CRD does not combine with it |
 | `muster.mcpServer.auth.requiredAudiences` | `global.identity.kubernetes.audiences` |
 | `muster.mcpServer.auth.forwardIdentity` | `false` |
-| `muster.mcpServer.auth.providerApps`, `authorizationServer`, `grantScope`, `principalAudience`, `tokenExchange`, `sigv4` | left out |
+| `muster.mcpServer.auth.providerApps`, `authorizationServer`, `grantScope`, `principalAudience`, `tokenExchange`, `sigv4` | none |
 
 [`schemas/musterMCPServer.schema.json`](../helm/helm-mcp-lib/schemas/musterMCPServer.schema.json)
 and [`schemas/mcp.schema.json`](../helm/helm-mcp-lib/schemas/mcp.schema.json) describe
