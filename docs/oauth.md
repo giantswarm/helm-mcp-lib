@@ -76,14 +76,6 @@ must choose its compatibility policy explicitly.
 The requirements are in [MCP authorization security considerations](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/authorization/security-considerations.mdx)
 and [RFC 8707 section 2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2).
 
-## Calls as the caller
-
-`oauth.downstream.enabled` (default `false`) says the server calls the Kubernetes API
-as the caller, with the caller's token, so the caller's RBAC governs and the server
-holds no Kubernetes permissions of its own. The apiserver must trust the issuer and
-the token's audience. The library renders nothing for it: each server's chart maps
-it to the server's own flag, and may default it to `true`.
-
 ## Names and contracts
 
 Chart keys configure mcp-oauth; they are not OAuth metadata sent on the wire.
