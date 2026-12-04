@@ -1,7 +1,9 @@
 {{/*
 The pod's securityContext, from .Values.podSecurityContext over the library's
-defaults, which pass the restricted Pod Security Standard. No user or group ID
-is set: the image's USER applies, and runAsNonRoot refuses one that is root.
+defaults, which pass the restricted Pod Security Standard. No user ID is set:
+the image's USER applies, and runAsNonRoot refuses one that is root. fsGroup
+is a supplementary group of the server, so it reads the 0440 files of the
+mounted Secrets whatever its user.
 Call with the root context:
 
   securityContext:
@@ -17,6 +19,7 @@ schemas/podSecurityContext.schema.json documents the same values as its
 `default`.
 */}}
 {{- define "helm-mcp-lib.podSecurityContext.defaults" -}}
+fsGroup: 1000
 runAsNonRoot: true
 seccompProfile:
   type: RuntimeDefault

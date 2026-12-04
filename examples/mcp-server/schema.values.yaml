@@ -1,4 +1,0 @@
-# Read only by helm-values-schema-json (.schema.yaml), never by Helm. Helm
-# copies `global` into every dependency's key, a library chart's too, so the
-# closed schema declares the key without a values.yaml entry.
-helm-mcp-lib: {}  # @schema title: Library chart; skipProperties: true; additionalProperties: true

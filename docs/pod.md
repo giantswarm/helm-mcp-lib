@@ -38,13 +38,15 @@ The defaults pass the restricted Pod Security Standard:
 
 | Value | Default |
 | --- | --- |
-| `podSecurityContext` | `runAsNonRoot: true`, `seccompProfile.type: RuntimeDefault` |
+| `podSecurityContext` | `fsGroup: 1000`, `runAsNonRoot: true`, `seccompProfile.type: RuntimeDefault` |
 | `securityContext` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `runAsNonRoot: true`, `capabilities.drop: [ALL]`, `seccompProfile.type: RuntimeDefault` |
 
-No user or group ID is set: the image's numeric `USER` applies (65532 in the
-distroless images, 1000 in the managers'), and `runAsNonRoot` refuses an image
-that runs as root. An image whose `USER` is a name needs `runAsUser` and
-`runAsGroup` set to its IDs.
+No user ID is set: the image's numeric `USER` applies (65532 in the distroless
+images, 1000 in the managers'), and `runAsNonRoot` refuses an image that runs as
+root. An image whose `USER` is a name needs `runAsUser` and `runAsGroup` set to
+its IDs. `fsGroup` is added to the server's groups whatever its user, so it reads
+the mounted Secret files, which are 0440; a chart overrides it like any other
+key.
 
 ## Probes
 
@@ -86,10 +88,5 @@ pod forwards to a loopback listener and keeps the original `Host`.
 Kubernetes schemas the charts pin (v1.33.1), with the library's default. The `mcp`
 keys are in [`mcp.schema.json`](../helm/helm-mcp-lib/schemas/mcp.schema.json).
 
-```yaml
-podSecurityContext: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/podSecurityContext.schema.json; skipProperties: true
-securityContext: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/securityContext.schema.json; skipProperties: true
-livenessProbe: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/livenessProbe.schema.json; skipProperties: true
-readinessProbe: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/readinessProbe.schema.json; skipProperties: true
-startupProbe: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/startupProbe.schema.json; skipProperties: true
-```
+The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
+schema references at its root ([docs/schema.md](schema.md)).

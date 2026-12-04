@@ -11,6 +11,18 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env
           value:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: OAUTH_ISSUER
               value: https://r-mcp-server.example.com
             - name: OAUTH_TRUSTED_ISSUERS
@@ -39,12 +51,18 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
       - equal:
           path: spec.template.spec.containers[0].volumeMounts
           value:
             - name: oauth
               mountPath: /etc/mcp-oauth
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
       - equal:
           path: spec.template.spec.volumes
           value:
@@ -62,6 +80,8 @@ tests:
                       items:
                         - key: dex-client-secret
                           path: upstream-client-secret
+            - name: tmp
+              emptyDir: {}
 
   - it: every authorization server setting, with Valkey storage
     values:
@@ -70,6 +90,18 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env
           value:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: OAUTH_ISSUER
               value: https://mcp.example.com
             - name: OAUTH_RESOURCE
@@ -122,6 +154,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
       - equal:
           path: spec.template.spec.volumes[0].projected.sources
           value:
@@ -163,6 +199,18 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env
           value:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: OAUTH_ISSUER
               value: https://mcp.example.com/
             - name: OAUTH_TRUSTED_ISSUERS
@@ -189,6 +237,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
 
   - it: a resource server only reads no provider and mounts only trust anchors
     values:
@@ -197,6 +249,18 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env
           value:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: OAUTH_ISSUER
               value: https://mcp.example.com
             - name: OAUTH_AUTHORIZATION_SERVERS
@@ -213,6 +277,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
       - equal:
           path: spec.template.spec.volumes[0].projected.sources
           value:
@@ -230,16 +298,38 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env
           value:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
             - name: OTEL_METRICS_EXPORTER
               value: prometheus
             - name: OTEL_EXPORTER_PROMETHEUS_HOST
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
-      - isNullOrEmpty:
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
+      - equal:
           path: spec.template.spec.containers[0].volumeMounts
-      - isNullOrEmpty:
+          value:
+            - name: tmp
+              mountPath: /tmp
+      - equal:
           path: spec.template.spec.volumes
+          value:
+            - name: tmp
+              emptyDir: {}
 
   - it: requires an issuer
     asserts:
@@ -301,10 +391,13 @@ tests:
           errorMessage: oauth.authorizationServer.upstream.scopes and connectorID apply to dex only
 
   - it: renders the defaults without an oauth key
-    values:
-      - values/platform.yaml
     set:
-      oauth: null
+      global:
+        domain: example.com
+        identity:
+          issuerUrl: https://dex.example.com
+          clientId: mcp
+          existingSecret: idp
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env

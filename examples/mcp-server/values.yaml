@@ -1,68 +1,15 @@
-image:
+# The chart's values are its own keys below plus every key helm-mcp-lib reads,
+# which helm-mcp-lib's schemas/values.schema.json describes and its templates
+# default. values.schema.json references that schema at its root
+# (.schema.yaml schemaRoot.ref), so a library key appears here only to override
+# its default, marked hidden: the library's schema governs it.
+
+# -- The example's image, overriding helm-mcp-lib's default registry and
+# repository.
+image:  # @schema hidden: true
   registry: example.invalid
-  name: mcp-server
-  tag: "0.1.0"
+  repository: mcp-server
 
-# -- Shared with the platform; the library reads `global.domain` and
-# `global.identity`.
-global: {}  # @schema type: object; additionalProperties: true
-
-# -- mcp-oauth settings; helm-mcp-lib fills in every key left out.
-oauth: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/oauth.schema.json; skipProperties: true
-
-# -- The Service; helm-mcp-lib fills in every key left out.
-service: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/service.schema.json; skipProperties: true
-
-# -- The ServiceAccount; helm-mcp-lib fills in every key left out.
-serviceAccount: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/serviceAccount.schema.json; skipProperties: true
-
-# -- The Gateway API HTTPRoute; helm-mcp-lib fills in every key left out.
-httpRoute: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/httpRoute.schema.json; skipProperties: true
-
-observability:
-  # -- The metrics endpoint and its ServiceMonitor; helm-mcp-lib fills in every
-  # key left out.
-  metrics: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/metrics.schema.json; skipProperties: true
-  # -- The OpenTelemetry trace export; helm-mcp-lib fills in every key left out.
-  otel: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/otel.schema.json; skipProperties: true
-
-# -- Replaces the chart's name in object names and labels.
-nameOverride: ""
-
-# -- Replaces the whole object name.
-fullnameOverride: ""
-
-# -- The MCP endpoint; helm-mcp-lib fills in every key left out.
-mcp: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/mcp.schema.json; skipProperties: true
-
-muster:
-  # -- The muster MCPServer; helm-mcp-lib fills in every key left out.
-  mcpServer: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/musterMCPServer.schema.json; skipProperties: true
-
-# -- The networking.k8s.io/v1 NetworkPolicy; helm-mcp-lib fills in every key
-# left out.
-networkPolicy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/networkPolicy.schema.json; skipProperties: true
-
-# -- The cilium.io/v2 CiliumNetworkPolicy; helm-mcp-lib fills in every key left
-# out.
-ciliumNetworkPolicy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json; skipProperties: true
-
-# -- The pod's securityContext; helm-mcp-lib merges it over its restricted
-# default.
-podSecurityContext: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/podSecurityContext.schema.json; skipProperties: true
-
-# -- The server container's securityContext; helm-mcp-lib merges it over its
-# restricted default.
-securityContext: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/securityContext.schema.json; skipProperties: true
-
-# -- The server container's liveness probe; helm-mcp-lib merges it over
-# /healthz on the http port.
-livenessProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/livenessProbe.schema.json; skipProperties: true
-
-# -- The server container's readiness probe; helm-mcp-lib merges it over
-# /readyz on the http port.
-readinessProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/readinessProbe.schema.json; skipProperties: true
-
-# -- The server container's startup probe; helm-mcp-lib merges it over
-# /healthz on the http port.
-startupProbe: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/startupProbe.schema.json; skipProperties: true
+# -- The backend the example server calls. The chart renders it as UPSTREAM_URL
+# and passes it to helm-mcp-lib.deployment, with a checksum annotation.
+upstream: ""

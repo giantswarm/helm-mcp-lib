@@ -17,7 +17,9 @@ It also renders the objects' names and labels, the Service, the ServiceAccount, 
 HTTPRoute, the ServiceMonitor, muster's MCPServer and the network policies
 ([docs/objects.md](docs/objects.md)), the pod's security contexts, probes and
 mcp-toolkit's origin policy ([docs/pod.md](docs/pod.md)), and the OpenTelemetry
-environment ([docs/observability.md](docs/observability.md)).
+environment ([docs/observability.md](docs/observability.md)), and the whole
+Deployment built from them ([docs/workload.md](docs/workload.md)), with its
+autoscalers and disruption budget ([docs/autoscaling.md](docs/autoscaling.md)).
 
 ## Usage
 
@@ -27,52 +29,23 @@ Depend on the library:
 # Chart.yaml
 dependencies:
   - name: helm-mcp-lib
-    version: 0.1.0
+    version: 0.4.0
     repository: oci://gsoci.azurecr.io/charts/giantswarm
 ```
 
-The templates read `.Values.oauth` and fill every key left out with the library's
-defaults, which the schema documents. Declare the block in `values.yaml` with the
-library's schema at the same version, so `helm schema` bundles it into the chart's
-`values.schema.json`:
+Its `schemas/values.schema.json` describes every value the library reads. The
+chart's own schema references it at its root, so `values.yaml` names only the
+chart's own keys ([docs/schema.md](docs/schema.md)).
+
+Render the Deployment with the root context:
 
 ```yaml
-# values.yaml
-oauth: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/v0.1.0/helm/helm-mcp-lib/schemas/oauth.schema.json; skipProperties: true
+# templates/deployment.yaml
+{{ include "helm-mcp-lib.deployment" . }}
 ```
 
-Helm adds every dependency's values under its name, a library's too, so a closed
-schema also has to allow `helm-mcp-lib`. Declare it in a values file that only the
-schema generator reads, never in `values.yaml`, as cluster charts do for
-`cluster-shared`:
-
-```yaml
-# schema.values.yaml
-helm-mcp-lib: {}  # @schema title: Library chart; skipProperties: true; additionalProperties: true
-```
-
-```yaml
-# .schema.yaml
-values:
-  - schema.values.yaml
-  - values.yaml
-```
-
-Call the templates in the server's Deployment, with the root context:
-
-```yaml
-    spec:
-      securityContext:
-        fsGroup: 1000
-      containers:
-        - name: server
-          env:
-            {{- include "helm-mcp-lib.oauth.env" . | nindent 12 }}
-          volumeMounts:
-            {{- include "helm-mcp-lib.oauth.volumeMounts" . | nindent 12 }}
-      volumes:
-        {{- include "helm-mcp-lib.oauth.volumes" . | nindent 8 }}
-```
+or call its parts, such as `helm-mcp-lib.oauth.env`, in a Deployment of the chart's
+own ([docs/workload.md](docs/workload.md)).
 
 [`examples/mcp-server`](examples/mcp-server) is a rendering fixture with a placeholder
 image under `example.invalid`; select a released server image before deployment.

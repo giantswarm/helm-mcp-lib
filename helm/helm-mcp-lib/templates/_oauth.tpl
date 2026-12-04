@@ -45,6 +45,8 @@ values as its `default`s.
 */}}
 {{- define "helm-mcp-lib.oauth.defaults" -}}
 enabled: true
+downstream:
+  enabled: false
 resourceServer:
   resource: ""
   additionalResources: []
