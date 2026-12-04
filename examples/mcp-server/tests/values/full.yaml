@@ -1,0 +1,55 @@
+oauth:
+  resourceServer:
+    resource: https://mcp.example.com/mcp
+    additionalResources:
+      - https://mcp.example.com/api/v1
+    authorizationServers:
+      - https://mcp.example.com
+    trustedIssuers:
+      - issuer: https://issuer.example.com
+        jwksURI: https://issuer.example.com/jwks
+        audiences: [mcp]
+        certificateAuthority:
+          configMapKeyRef:
+            name: issuer-ca
+            key: ca.crt
+    requireResourceAccessTokens: true
+  authorizationServer:
+    issuer: https://mcp.example.com
+    upstream:
+      type: dex
+      issuer: https://dex.example.com
+      client:
+        id: mcp
+        secretKeyRef:
+          name: dex-client
+          key: secret
+      scopes: [openid, profile, email, groups, offline_access]
+      connectorID: github
+      certificateAuthority:
+        secretKeyRef:
+          name: dex-ca
+          key: bundle.pem
+    dynamicClientRegistration:
+      enabled: true
+      initialAccessToken:
+        secretKeyRef:
+          name: registration
+    clientIDMetadataDocuments:
+      enabled: false
+    endpoints:
+      introspection: true
+      userinfo: true
+      clientConfiguration: true
+    storage:
+      type: valkey
+      valkey:
+        address: valkey.example.svc:6379
+        tls: false
+        password:
+          secretKeyRef:
+            name: valkey
+      encryptionKey:
+        secretKeyRef:
+          name: storage-key
+          key: key

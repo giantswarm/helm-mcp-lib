@@ -1,0 +1,15 @@
+oauth:
+  resourceServer:
+    authorizationServers:
+      - https://issuer.example.com
+    trustedIssuers:
+      - issuer: https://issuer.example.com
+        jwksURI: https://issuer.example.com/jwks
+        audiences: [https://mcp.example.com]
+        certificateAuthority:
+          secretKeyRef:
+            name: issuer-ca
+            key: ca.crt
+  authorizationServer:
+    enabled: false
+    issuer: https://mcp.example.com

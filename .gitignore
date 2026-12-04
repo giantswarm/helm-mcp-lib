@@ -1,2 +1,6 @@
 vendor
 .vendir*
+
+# Example charts resolve the library from this repository.
+examples/*/charts/
+examples/*/Chart.lock

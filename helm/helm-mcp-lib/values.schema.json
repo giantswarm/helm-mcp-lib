@@ -58,32 +58,11 @@
             "type": "object",
             "additionalProperties": true
         },
-        "image": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-                "name": {
-                    "type": "string"
-                },
-                "tag": {
-                    "type": "string"
-                }
-            }
-        },
         "managementCluster": {
             "type": "string"
         },
         "provider": {
             "type": "string"
-        },
-        "registry": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-                "domain": {
-                    "type": "string"
-                }
-            }
         },
         "subscriptionID": {
             "type": "string"
