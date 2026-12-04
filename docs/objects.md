@@ -200,8 +200,9 @@ The library always adds what every pod needs:
 - egress to DNS, the `kube-dns`, `coredns` and `k8s-dns-node-cache` pods in
   `kube-system` on 53 and 1053, through Cilium's DNS proxy in the Cilium policy, so
   `toFQDNs` rules resolve;
-- in the Cilium policy, ingress from the `host` and `remote-node` entities, where the
-  kubelet's probes come from. A NetworkPolicy does not select the node.
+- in the Cilium policy, ingress from the `host` and `remote-node` entities on the
+  container port named `http`, where the kubelet's probes come from: a server's
+  probes are served on that port. A NetworkPolicy does not select the node.
 
 The default `ingress` admits the platform's callers: muster and agentgateway in the
 release namespace on the container port named `http`, and alloy-metrics in
@@ -237,7 +238,10 @@ ciliumNetworkPolicy:
 
 [`schemas/networkPolicy.schema.json`](../helm/helm-mcp-lib/schemas/networkPolicy.schema.json)
 and [`schemas/ciliumNetworkPolicy.schema.json`](../helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json)
-describe each key; the API server validates the rules:
+describe each key. A NetworkPolicy rule is checked against the Kubernetes schema
+the charts pin (v1.33.1), a CiliumNetworkPolicy rule against the CRD of the oldest
+Cilium the fleet runs (v1.20.2), so a field newer than that is refused until the
+pin moves:
 
 ```yaml
 networkPolicy: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/networkPolicy.schema.json; skipProperties: true

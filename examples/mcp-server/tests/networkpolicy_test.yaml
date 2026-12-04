@@ -104,3 +104,11 @@ tests:
       - equal:
           path: spec.ingress
           value: []
+  - it: checks the rules against the Kubernetes schema
+    set:
+      networkPolicy:
+        enabled: true
+        egress:
+          - ports: "443"
+    asserts:
+      - failedTemplate: {}

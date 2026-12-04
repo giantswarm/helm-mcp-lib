@@ -21,6 +21,10 @@ tests:
             - fromEntities:
                 - host
                 - remote-node
+              toPorts:
+                - ports:
+                    - port: http
+                      protocol: TCP
             - fromEndpoints:
                 - matchLabels:
                     app.kubernetes.io/name: muster
@@ -73,6 +77,10 @@ tests:
             - fromEntities:
                 - host
                 - remote-node
+              toPorts:
+                - ports:
+                    - port: http
+                      protocol: TCP
       - equal:
           path: spec.egress[1]
           value:
@@ -82,3 +90,10 @@ tests:
           path: spec.egress[2].toFQDNs
           value:
             - matchName: dex.example.com
+  - it: checks the rules against Cilium's CRD schema
+    set:
+      ciliumNetworkPolicy:
+        egress:
+          - toFQDNs: dex.example.com
+    asserts:
+      - failedTemplate: {}

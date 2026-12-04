@@ -62,8 +62,7 @@
                 }
             ],
             "items": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/refs/heads/master/v1.33.1/networkpolicyingressrule-networking-v1.json"
             }
         },
         "egress": {
@@ -71,8 +70,7 @@
             "description": "The egress rules, each a NetworkPolicyEgressRule, written as given after DNS to the cluster's resolvers (kube-system's kube-dns, coredns and k8s-dns-node-cache pods on 53 and 1053), which the library always adds.",
             "default": [],
             "items": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/refs/heads/master/v1.33.1/networkpolicyegressrule-networking-v1.json"
             }
         }
     }
