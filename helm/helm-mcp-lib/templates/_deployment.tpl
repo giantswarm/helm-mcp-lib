@@ -200,8 +200,8 @@ empty) and, while set, image.digest. Call with the root context.
 
 {{/*
 The server container's env: the pod's namespace, name and node from the
-downward API, then mcp-oauth's, mcp-toolkit's and the OpenTelemetry SDK's
-variables, then the chart's own, then extraEnv. A variable is rendered once,
+downward API, then mcp-oauth's, mcp-toolkit's, the OpenTelemetry SDK's and the
+Go runtime's variables, then the chart's own, then extraEnv. A variable is rendered once,
 where it is first defined; a name in extraEnv replaces the earlier variable of
 that name, so an installation overrides any of them. Takes the root context
 or the dict helm-mcp-lib.deployment takes.
@@ -218,7 +218,7 @@ or the dict helm-mcp-lib.deployment takes.
   (dict "name" "POD_NAME" "valueFrom" (dict "fieldRef" (dict "fieldPath" "metadata.name")))
   (dict "name" "NODE_NAME" "valueFrom" (dict "fieldRef" (dict "fieldPath" "spec.nodeName")))
 -}}
-{{- $base = concat $base (include "helm-mcp-lib.oauth.env" $root | fromYamlArray) (include "helm-mcp-lib.mcp.env" $root | fromYamlArray) (include "helm-mcp-lib.observability.env" $root | fromYamlArray) ($add.env | default list) -}}
+{{- $base = concat $base (include "helm-mcp-lib.oauth.env" $root | fromYamlArray) (include "helm-mcp-lib.mcp.env" $root | fromYamlArray) (include "helm-mcp-lib.observability.env" $root | fromYamlArray) (include "helm-mcp-lib.go.env" $root | fromYamlArray) ($add.env | default list) -}}
 {{- $extra := (include "helm-mcp-lib.workload.values" $root | fromJson).extraEnv -}}
 {{- $overridden := dict -}}
 {{- range $extra -}}
@@ -314,7 +314,18 @@ image:
 imagePullSecrets: []
 podAnnotations: {}
 podLabels: {}
-resources: {}
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+    ephemeral-storage: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+    ephemeral-storage: 256Mi
+goSettings:
+  goMemLimitFactor: 0.85
+  gogc: 80
 nodeSelector: {}
 tolerations: []
 affinity: {}
@@ -360,4 +371,51 @@ context as ctx and the value's key.
 */}}
 {{- define "helm-mcp-lib.workload.value" -}}
 {{- toJson (get (include "helm-mcp-lib.workload.values" .ctx | fromJson) .key) -}}
+{{- end -}}
+
+{{/*
+The Go runtime's GOMEMLIMIT and GOGC, as tempo-distributed sets them: GOMEMLIMIT
+is goSettings.goMemLimitFactor of the server container's memory limit, so the
+garbage collector works harder before the kernel kills the container, and GOGC
+is goSettings.gogc. 0 leaves either out, as does a memory limit that is not set.
+GOMAXPROCS needs nothing: Go 1.25 and later read the container's CPU limit.
+Call with the root context.
+*/}}
+{{- define "helm-mcp-lib.go.env" -}}
+{{- $workload := include "helm-mcp-lib.workload.values" . | fromJson -}}
+{{- $go := $workload.goSettings | default dict -}}
+{{- $env := list -}}
+{{- $factor := $go.goMemLimitFactor | default 0 | float64 -}}
+{{- with dig "limits" "memory" "" ($workload.resources | default dict) -}}
+{{- if gt $factor 0.0 -}}
+{{- $mib := include "helm-mcp-lib.quantityToMiB" . | int -}}
+{{- $env = append $env (dict "name" "GOMEMLIMIT" "value" (printf "%dMiB" (mulf $mib $factor | floor | int))) -}}
+{{- end -}}
+{{- end -}}
+{{- with $go.gogc | default 0 | int -}}
+{{- $env = append $env (dict "name" "GOGC" "value" (toString .)) -}}
+{{- end -}}
+{{- with $env -}}
+{{- toYaml . -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+A Kubernetes memory quantity in MiB, rounded down: a plain number of bytes, or
+one with a decimal (k, M, G, T) or binary (Ki, Mi, Gi, Ti) suffix.
+*/}}
+{{- define "helm-mcp-lib.quantityToMiB" -}}
+{{- if not (kindIs "string" .) -}}
+{{- divf (float64 .) 1048576.0 | floor | int -}}
+{{- else -}}
+{{- $quantity := . -}}
+{{- $match := regexFindAll "^([0-9]+(?:\\.[0-9]+)?)(Ki|Mi|Gi|Ti|k|M|G|T)?$" $quantity 1 -}}
+{{- if not $match -}}
+{{- fail (printf "resources.limits.memory: %q is not a memory quantity the library reads (bytes, or k, M, G, T, Ki, Mi, Gi, Ti)" $quantity) -}}
+{{- end -}}
+{{- $number := regexReplaceAll "[A-Za-z]+$" $quantity "" | float64 -}}
+{{- $unit := regexReplaceAll "^[0-9.]+" $quantity "" -}}
+{{- $bytes := dict "" 1.0 "k" 1000.0 "M" 1000000.0 "G" 1000000000.0 "T" 1000000000000.0 "Ki" 1024.0 "Mi" 1048576.0 "Gi" 1073741824.0 "Ti" 1099511627776.0 -}}
+{{- divf (mulf $number (get $bytes $unit)) 1048576.0 | floor | int -}}
+{{- end -}}
 {{- end -}}

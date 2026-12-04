@@ -87,7 +87,7 @@ tests:
           whenUnsatisfiable: ScheduleAnyway
       resources:
         requests:
-          cpu: 50m
+          cpu: 25m
       lifecycle:
         preStop:
           sleep:
@@ -132,10 +132,8 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0].maxSkew
           value: 1
       - equal:
-          path: spec.template.spec.containers[0].resources
-          value:
-            requests:
-              cpu: 50m
+          path: spec.template.spec.containers[0].resources.requests.cpu
+          value: 25m
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop.sleep.seconds
           value: 5

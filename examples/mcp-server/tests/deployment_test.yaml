@@ -51,6 +51,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
       - equal:
           path: spec.template.spec.containers[0].volumeMounts
           value:
@@ -150,6 +154,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
       - equal:
           path: spec.template.spec.volumes[0].projected.sources
           value:
@@ -229,6 +237,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
 
   - it: a resource server only reads no provider and mounts only trust anchors
     values:
@@ -265,6 +277,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
       - equal:
           path: spec.template.spec.volumes[0].projected.sources
           value:
@@ -300,6 +316,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
       - equal:
           path: spec.template.spec.containers[0].volumeMounts
           value:

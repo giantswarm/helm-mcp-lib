@@ -4347,6 +4347,27 @@
             },
             "default": []
         },
+        "goSettings.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The Go runtime's memory settings, as tempo-distributed's goSettings. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "goMemLimitFactor": {
+                    "type": "number",
+                    "description": "GOMEMLIMIT as a fraction of resources.limits.memory, e.g. 0.85 = 85%; 0 sets none. An extraEnv GOMEMLIMIT replaces it.",
+                    "default": 0.85,
+                    "maximum": 1,
+                    "minimum": 0
+                },
+                "gogc": {
+                    "type": "integer",
+                    "description": "GOGC, set beside GOMEMLIMIT: below Go's 100 the heap grows less between collections; 0 sets none. An extraEnv GOGC replaces it.",
+                    "default": 80,
+                    "minimum": 0
+                }
+            }
+        },
         "horizontalpodautoscalerbehavior-autoscaling-v2.json": {
             "$schema": "http://json-schema.org/schema#",
             "type": "object",
@@ -5979,8 +6000,19 @@
         "resources.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$ref": "#/$defs/resourcerequirements-v1.json",
-            "description": "The server container's resources.",
-            "default": {}
+            "description": "The server container's resources, merged over the default, which covers the 7-day p99 usage of the managers on gazelle and graveler (2026-12-04: under 90 MiB and 6 millicores). The memory limit sets GOMEMLIMIT (goSettings).",
+            "default": {
+                "limits": {
+                    "cpu": "500m",
+                    "ephemeral-storage": "256Mi",
+                    "memory": "256Mi"
+                },
+                "requests": {
+                    "cpu": "50m",
+                    "ephemeral-storage": "64Mi",
+                    "memory": "128Mi"
+                }
+            }
         },
         "revisionHistoryLimit.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6799,6 +6831,12 @@
             "type": "object",
             "description": "Shared with the platform; the library reads `global.domain` and `global.identity`.",
             "additionalProperties": true
+        },
+        "goSettings": {
+            "$ref": "#/$defs/goSettings.schema.json",
+            "type": "object",
+            "description": "The Go runtime's GOMEMLIMIT and GOGC; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
         },
         "helm-mcp-lib": {
             "type": "object",

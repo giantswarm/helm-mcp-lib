@@ -33,6 +33,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
   - it: turns the metrics exporter off with the metrics endpoint
     set:
       observability:
@@ -56,6 +60,10 @@ tests:
                   fieldPath: spec.nodeName
             - name: OTEL_METRICS_EXPORTER
               value: none
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
   - it: exports traces with the pod's resource attributes, defined before they are referenced
     set:
       observability:
@@ -93,6 +101,10 @@ tests:
               value: 0.0.0.0
             - name: OTEL_EXPORTER_PROMETHEUS_PORT
               value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
   - it: renders the chart's headers, sampler and resource attributes
     set:
       observability:

@@ -140,3 +140,7 @@ podDisruptionBudget: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/podDisr
 
 # -- The VerticalPodAutoscaler; helm-mcp-lib fills in every key left out.
 verticalPodAutoscaler: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/verticalPodAutoscaler.schema.json; skipProperties: true
+
+# -- The Go runtime's GOMEMLIMIT and GOGC; helm-mcp-lib fills in every key left
+# out.
+goSettings: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/goSettings.schema.json; skipProperties: true
