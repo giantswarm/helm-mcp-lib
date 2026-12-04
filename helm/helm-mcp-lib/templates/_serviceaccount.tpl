@@ -16,7 +16,7 @@ metadata:
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-automountServiceAccountToken: {{ $serviceAccount.automountServiceAccountToken }}
+automountServiceAccountToken: {{ $serviceAccount.automount }}
 {{- end -}}
 {{- end -}}
 
@@ -41,7 +41,7 @@ documents the same values as its `default`s.
 create: true
 name: ""
 annotations: {}
-automountServiceAccountToken: false
+automount: false
 {{- end -}}
 
 {{- define "helm-mcp-lib.serviceAccount.values" -}}

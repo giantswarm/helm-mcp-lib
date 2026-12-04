@@ -54,6 +54,11 @@ documents the same values as its `default`s.
 {{- define "helm-mcp-lib.metrics.defaults" -}}
 enabled: true
 port: 9464
+serviceMonitor:
+  enabled: false
+  interval: 60s
+  labels:
+    observability.giantswarm.io/tenant: giantswarm
 {{- end -}}
 
 {{- define "helm-mcp-lib.metrics.values" -}}

@@ -1,4 +1,4 @@
-# Names, labels, Service and ServiceAccount
+# Names, labels, Service, ServiceAccount, HTTPRoute and ServiceMonitor
 
 Every template takes the root context.
 
@@ -11,6 +11,8 @@ Every template takes the root context.
 | `helm-mcp-lib.service` | the Service, from `service` and `observability.metrics` |
 | `helm-mcp-lib.serviceAccount` | the ServiceAccount while `serviceAccount.create` |
 | `helm-mcp-lib.serviceAccountName` | the name the pod runs as |
+| `helm-mcp-lib.httpRoute` | the Gateway API HTTPRoute while `httpRoute.enabled` |
+| `helm-mcp-lib.serviceMonitor` | the Prometheus Operator ServiceMonitor, from `observability.metrics` |
 
 A server chart's templates are one line each:
 
@@ -85,11 +87,11 @@ observability:
 | `serviceAccount.create` | `true` |
 | `serviceAccount.name` | `""`: the fullname while `create`, else `default` |
 | `serviceAccount.annotations` | `{}` |
-| `serviceAccount.automountServiceAccountToken` | `false` |
+| `serviceAccount.automount` | `false` |
 
-`automountServiceAccountToken` is the ServiceAccount's own. A server that calls the
-Kubernetes API sets `automountServiceAccountToken` in its pod spec, which takes
-precedence.
+`automount` sets the ServiceAccount's own `automountServiceAccountToken`, as in
+`helm create`. A server that calls the Kubernetes API sets
+`automountServiceAccountToken` in its pod spec, which takes precedence.
 
 [`schemas/serviceAccount.schema.json`](../helm/helm-mcp-lib/schemas/serviceAccount.schema.json)
 describes each key:
@@ -97,3 +99,46 @@ describes each key:
 ```yaml
 serviceAccount: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/serviceAccount.schema.json; skipProperties: true
 ```
+
+## HTTPRoute
+
+Each of `httpRoute.rules`, with its `matches` and `filters` as in `helm create`, sends
+requests to the Service's `http` port; the library adds the `backendRefs`.
+Without its own `parentRefs` it attaches to the platform's Gateway,
+`global.gatewayApi.parentRefs`, and without its own `hostnames` it matches
+`<fullname>.<global.domain>`, the host the OAuth issuer defaults to.
+
+| Value | Default |
+| --- | --- |
+| `httpRoute.enabled` | `false` |
+| `httpRoute.parentRefs` | `global.gatewayApi.parentRefs`; one of the two is required while enabled |
+| `httpRoute.hostnames` | `<fullname>.<global.domain>` when `global.domain` is set, else none (the listener's) |
+| `httpRoute.rules` | one rule matching the `PathPrefix` `/` |
+| `httpRoute.annotations` | `{}` |
+| `httpRoute.labels` | `{}`, after the library's labels |
+
+[`schemas/httpRoute.schema.json`](../helm/helm-mcp-lib/schemas/httpRoute.schema.json)
+describes each key:
+
+```yaml
+httpRoute: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/httpRoute.schema.json; skipProperties: true
+```
+
+## ServiceMonitor
+
+Prometheus scrapes `/metrics` on the Service's `metrics` port. The ServiceMonitor sits
+in the metrics block it scrapes, as in ingress-nginx and argo-cd, at the path of the
+platform's `global.observability.metrics.serviceMonitor.enabled`. Nothing renders
+while `observability.metrics.enabled` is false.
+
+| Value | Default |
+| --- | --- |
+| `observability.metrics.serviceMonitor.enabled` | `false`; the cluster must serve `monitoring.coreos.com/v1` |
+| `observability.metrics.serviceMonitor.interval` | `60s`, the fleet's interval; empty uses Prometheus's |
+| `observability.metrics.serviceMonitor.labels` | `observability.giantswarm.io/tenant: giantswarm` |
+
+The tenant label is required: Mimir routes the series by it, and a monitor without
+it writes to no tenant.
+
+[`schemas/metrics.schema.json`](../helm/helm-mcp-lib/schemas/metrics.schema.json)
+describes each key.

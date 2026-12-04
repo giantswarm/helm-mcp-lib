@@ -1,0 +1,72 @@
+suite: servicemonitor
+templates:
+  - templates/servicemonitor.yaml
+release:
+  name: r
+  namespace: ns
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: renders with the tenant label and the fleet's interval
+    set:
+      observability:
+        metrics:
+          serviceMonitor:
+            enabled: true
+    asserts:
+      - equal:
+          path: metadata.labels["observability.giantswarm.io/tenant"]
+          value: giantswarm
+      - equal:
+          path: spec
+          value:
+            selector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-server
+                app.kubernetes.io/instance: r
+            endpoints:
+              - port: metrics
+                path: /metrics
+                interval: 60s
+  - it: renders nothing while metrics are off
+    set:
+      observability:
+        metrics:
+          enabled: false
+          serviceMonitor:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: keeps another tenant, extra labels and an empty interval
+    set:
+      observability:
+        metrics:
+          serviceMonitor:
+            enabled: true
+            interval: ""
+            labels:
+              observability.giantswarm.io/tenant: customer
+              example.com/team: x
+    asserts:
+      - equal:
+          path: metadata.labels["observability.giantswarm.io/tenant"]
+          value: customer
+      - equal:
+          path: metadata.labels["example.com/team"]
+          value: x
+      - notExists:
+          path: spec.endpoints[0].interval
+  - it: refuses an empty tenant label
+    set:
+      observability:
+        metrics:
+          serviceMonitor:
+            enabled: true
+            labels:
+              observability.giantswarm.io/tenant: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: observability.metrics.serviceMonitor.labels[observability.giantswarm.io/tenant] must be set
