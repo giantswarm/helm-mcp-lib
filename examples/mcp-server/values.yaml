@@ -23,6 +23,8 @@ observability:
   # -- The metrics endpoint and its ServiceMonitor; helm-mcp-lib fills in every
   # key left out.
   metrics: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/metrics.schema.json; skipProperties: true
+  # -- The OpenTelemetry trace export; helm-mcp-lib fills in every key left out.
+  otel: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/otel.schema.json; skipProperties: true
 
 # -- Replaces the chart's name in object names and labels.
 nameOverride: ""

@@ -33,6 +33,12 @@ tests:
               value: "true"
             - name: OAUTH_STORAGE_BACKEND
               value: memory
+            - name: OTEL_METRICS_EXPORTER
+              value: prometheus
+            - name: OTEL_EXPORTER_PROMETHEUS_HOST
+              value: 0.0.0.0
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: "9464"
       - equal:
           path: spec.template.spec.containers[0].volumeMounts
           value:
@@ -110,6 +116,12 @@ tests:
               value: /etc/mcp-oauth/valkey-password
             - name: OAUTH_ENCRYPTION_KEY_FILE
               value: /etc/mcp-oauth/encryption-key
+            - name: OTEL_METRICS_EXPORTER
+              value: prometheus
+            - name: OTEL_EXPORTER_PROMETHEUS_HOST
+              value: 0.0.0.0
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: "9464"
       - equal:
           path: spec.template.spec.volumes[0].projected.sources
           value:
@@ -171,6 +183,12 @@ tests:
               value: "true"
             - name: OAUTH_STORAGE_BACKEND
               value: memory
+            - name: OTEL_METRICS_EXPORTER
+              value: prometheus
+            - name: OTEL_EXPORTER_PROMETHEUS_HOST
+              value: 0.0.0.0
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: "9464"
 
   - it: a resource server only reads no provider and mounts only trust anchors
     values:
@@ -189,6 +207,12 @@ tests:
               value: "true"
             - name: OAUTH_ENABLE_AUTHORIZATION_SERVER
               value: "false"
+            - name: OTEL_METRICS_EXPORTER
+              value: prometheus
+            - name: OTEL_EXPORTER_PROMETHEUS_HOST
+              value: 0.0.0.0
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: "9464"
       - equal:
           path: spec.template.spec.volumes[0].projected.sources
           value:
@@ -203,8 +227,15 @@ tests:
       oauth:
         enabled: false
     asserts:
-      - isNullOrEmpty:
+      - equal:
           path: spec.template.spec.containers[0].env
+          value:
+            - name: OTEL_METRICS_EXPORTER
+              value: prometheus
+            - name: OTEL_EXPORTER_PROMETHEUS_HOST
+              value: 0.0.0.0
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: "9464"
       - isNullOrEmpty:
           path: spec.template.spec.containers[0].volumeMounts
       - isNullOrEmpty:
