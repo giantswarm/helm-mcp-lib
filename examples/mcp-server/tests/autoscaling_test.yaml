@@ -1,0 +1,213 @@
+suite: autoscaling and disruption budget
+templates:
+  - templates/hpa.yaml
+  - templates/pdb.yaml
+  - templates/vpa.yaml
+  - templates/deployment.yaml
+release:
+  name: r
+  namespace: ns
+set:
+  global:
+    domain: example.com
+  oauth:
+    enabled: false
+tests:
+  - it: renders none of them for one replica by default
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/hpa.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/pdb.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/vpa.yaml
+  - it: scales on CPU between 2 and 6 replicas and leaves replicas to the HorizontalPodAutoscaler
+    set:
+      replicaCount: 3
+      autoscaling:
+        enabled: true
+    asserts:
+      - equal:
+          path: spec
+          value:
+            scaleTargetRef:
+              apiVersion: apps/v1
+              kind: Deployment
+              name: r-mcp-server
+            minReplicas: 2
+            maxReplicas: 6
+            metrics:
+              - type: Resource
+                resource:
+                  name: cpu
+                  target:
+                    type: Utilization
+                    averageUtilization: 70
+        template: templates/hpa.yaml
+      - notExists:
+          path: spec.replicas
+        template: templates/deployment.yaml
+      - equal:
+          path: spec.minAvailable
+          value: 1
+        template: templates/pdb.yaml
+  - it: scales on memory too and passes the behavior
+    set:
+      autoscaling:
+        enabled: true
+        targetMemoryUtilizationPercentage: 80
+        behavior:
+          scaleDown:
+            stabilizationWindowSeconds: 600
+    asserts:
+      - equal:
+          path: spec.metrics[1].resource.name
+          value: memory
+        template: templates/hpa.yaml
+      - equal:
+          path: spec.behavior.scaleDown.stabilizationWindowSeconds
+          value: 600
+        template: templates/hpa.yaml
+  - it: refuses fewer maxReplicas than minReplicas
+    set:
+      autoscaling:
+        enabled: true
+        minReplicas: 4
+        maxReplicas: 2
+    asserts:
+      - failedTemplate: {}
+        template: templates/hpa.yaml
+  - it: protects more than one replica with a budget that lets drains remove unhealthy pods
+    set:
+      replicaCount: 2
+    asserts:
+      - equal:
+          path: spec
+          value:
+            minAvailable: 1
+            unhealthyPodEvictionPolicy: AlwaysAllow
+            selector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-server
+                app.kubernetes.io/instance: r
+        template: templates/pdb.yaml
+  - it: prefers maxUnavailable over minAvailable
+    set:
+      replicaCount: 3
+      podDisruptionBudget:
+        maxUnavailable: 25%
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 25%
+        template: templates/pdb.yaml
+      - notExists:
+          path: spec.minAvailable
+        template: templates/pdb.yaml
+  - it: turns the budget off
+    set:
+      replicaCount: 2
+      podDisruptionBudget:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/pdb.yaml
+  - it: moves requests only by default
+    set:
+      verticalPodAutoscaler:
+        enabled: true
+    asserts:
+      - equal:
+          path: spec
+          value:
+            targetRef:
+              apiVersion: apps/v1
+              kind: Deployment
+              name: r-mcp-server
+            updatePolicy:
+              updateMode: Recreate
+            resourcePolicy:
+              containerPolicies:
+                - containerName: "*"
+                  controlledValues: RequestsOnly
+        template: templates/vpa.yaml
+  - it: takes the chart's container policies as a whole
+    set:
+      verticalPodAutoscaler:
+        enabled: true
+        updatePolicy:
+          updateMode: InPlaceOrRecreate
+        resourcePolicy:
+          containerPolicies:
+            - containerName: mcp-server
+              controlledResources: [memory]
+              maxAllowed:
+                memory: 1Gi
+    asserts:
+      - equal:
+          path: spec.updatePolicy.updateMode
+          value: InPlaceOrRecreate
+        template: templates/vpa.yaml
+      - equal:
+          path: spec.resourcePolicy.containerPolicies
+          value:
+            - containerName: mcp-server
+              controlledResources: [memory]
+              maxAllowed:
+                memory: 1Gi
+        template: templates/vpa.yaml
+  - it: refuses both autoscalers on CPU
+    set:
+      autoscaling:
+        enabled: true
+      verticalPodAutoscaler:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling scales on cpu, which verticalPodAutoscaler also sets
+        template: templates/vpa.yaml
+  - it: refuses both autoscalers when no container policy names the server
+    set:
+      autoscaling:
+        enabled: true
+      verticalPodAutoscaler:
+        enabled: true
+        resourcePolicy:
+          containerPolicies: []
+    asserts:
+      - failedTemplate: {}
+        template: templates/vpa.yaml
+  - it: allows the VerticalPodAutoscaler on memory beside one scaling on CPU
+    set:
+      autoscaling:
+        enabled: true
+      verticalPodAutoscaler:
+        enabled: true
+        resourcePolicy:
+          containerPolicies:
+            - containerName: "*"
+              controlledResources: [memory]
+              controlledValues: RequestsOnly
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/vpa.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/hpa.yaml
+  - it: allows a VerticalPodAutoscaler that only recommends
+    set:
+      autoscaling:
+        enabled: true
+      verticalPodAutoscaler:
+        enabled: true
+        updatePolicy:
+          updateMode: "Off"
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/vpa.yaml

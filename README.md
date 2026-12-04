@@ -18,7 +18,8 @@ HTTPRoute, the ServiceMonitor, muster's MCPServer and the network policies
 ([docs/objects.md](docs/objects.md)), the pod's security contexts, probes and
 mcp-toolkit's origin policy ([docs/pod.md](docs/pod.md)), and the OpenTelemetry
 environment ([docs/observability.md](docs/observability.md)), and the whole
-Deployment built from them ([docs/workload.md](docs/workload.md)).
+Deployment built from them ([docs/workload.md](docs/workload.md)), with its
+autoscalers and disruption budget ([docs/autoscaling.md](docs/autoscaling.md)).
 
 ## Usage
 

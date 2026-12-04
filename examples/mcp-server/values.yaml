@@ -130,3 +130,13 @@ initContainers: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/initContaine
 
 # -- Containers beside the server, e.g. a sidecar.
 extraContainers: []  # @schema $ref: ../../helm/helm-mcp-lib/schemas/extraContainers.schema.json; skipProperties: true
+
+# -- The HorizontalPodAutoscaler; helm-mcp-lib fills in every key left out.
+autoscaling: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/autoscaling.schema.json; skipProperties: true
+
+# -- The PodDisruptionBudget, while there is more than one replica;
+# helm-mcp-lib fills in every key left out.
+podDisruptionBudget: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/podDisruptionBudget.schema.json; skipProperties: true
+
+# -- The VerticalPodAutoscaler; helm-mcp-lib fills in every key left out.
+verticalPodAutoscaler: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/verticalPodAutoscaler.schema.json; skipProperties: true
