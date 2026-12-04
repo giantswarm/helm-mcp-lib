@@ -1,0 +1,84 @@
+suite: ciliumnetworkpolicy
+templates:
+  - templates/ciliumnetworkpolicy.yaml
+release:
+  name: r
+  namespace: ns
+tests:
+  - it: admits the probes and the platform's callers by default
+    asserts:
+      - equal:
+          path: metadata.name
+          value: r-mcp-server
+      - equal:
+          path: spec.endpointSelector.matchLabels
+          value:
+            app.kubernetes.io/name: mcp-server
+            app.kubernetes.io/instance: r
+      - equal:
+          path: spec.ingress
+          value:
+            - fromEntities:
+                - host
+                - remote-node
+            - fromEndpoints:
+                - matchLabels:
+                    app.kubernetes.io/name: muster
+                - matchLabels:
+                    app.kubernetes.io/name: agentgateway
+              toPorts:
+                - ports:
+                    - port: http
+                      protocol: TCP
+            - fromEndpoints:
+                - matchLabels:
+                    io.kubernetes.pod.namespace: kube-system
+                    app.kubernetes.io/name: alloy
+                    app.kubernetes.io/instance: alloy-metrics
+              toPorts:
+                - ports:
+                    - port: metrics
+                      protocol: TCP
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+      - equal:
+          path: spec.egress[0].toPorts[0].rules.dns
+          value:
+            - matchPattern: "*"
+  - it: renders nothing while disabled
+    set:
+      ciliumNetworkPolicy:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: keeps the probes, replaces the ingress rules and appends the egress rules after DNS
+    set:
+      ciliumNetworkPolicy:
+        ingress: []
+        egress:
+          - toEntities:
+              - kube-apiserver
+          - toFQDNs:
+              - matchName: dex.example.com
+            toPorts:
+              - ports:
+                  - port: "443"
+                    protocol: TCP
+    asserts:
+      - equal:
+          path: spec.ingress
+          value:
+            - fromEntities:
+                - host
+                - remote-node
+      - equal:
+          path: spec.egress[1]
+          value:
+            toEntities:
+              - kube-apiserver
+      - equal:
+          path: spec.egress[2].toFQDNs
+          value:
+            - matchName: dex.example.com

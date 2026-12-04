@@ -1,0 +1,106 @@
+suite: networkpolicy
+templates:
+  - templates/networkpolicy.yaml
+release:
+  name: r
+  namespace: ns
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: admits the platform's callers and resolves names
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: r-mcp-server
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: mcp-server
+            app.kubernetes.io/instance: r
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: muster
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: agentgateway
+              ports:
+                - port: http
+                  protocol: TCP
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: kube-system
+                  podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: alloy
+                      app.kubernetes.io/instance: alloy-metrics
+              ports:
+                - port: metrics
+                  protocol: TCP
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+      - equal:
+          path: spec.egress[0].to[0].namespaceSelector.matchLabels
+          value:
+            kubernetes.io/metadata.name: kube-system
+  - it: replaces the ingress rules and appends the egress rules after DNS
+    set:
+      networkPolicy:
+        enabled: true
+        ingress:
+          - from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: backstage
+            ports:
+              - port: http
+                protocol: TCP
+        egress:
+          - to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+            ports:
+              - port: 443
+                protocol: TCP
+    asserts:
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: backstage
+              ports:
+                - port: http
+                  protocol: TCP
+      - equal:
+          path: spec.egress[1]
+          value:
+            to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+            ports:
+              - port: 443
+                protocol: TCP
+  - it: admits no one with an empty ingress list
+    set:
+      networkPolicy:
+        enabled: true
+        ingress: []
+    asserts:
+      - equal:
+          path: spec.ingress
+          value: []

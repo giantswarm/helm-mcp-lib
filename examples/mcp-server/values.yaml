@@ -36,3 +36,11 @@ mcp: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/mcp.schema.json; skipPr
 muster:
   # -- The muster MCPServer; helm-mcp-lib fills in every key left out.
   mcpServer: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/musterMCPServer.schema.json; skipProperties: true
+
+# -- The networking.k8s.io/v1 NetworkPolicy; helm-mcp-lib fills in every key
+# left out.
+networkPolicy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/networkPolicy.schema.json; skipProperties: true
+
+# -- The cilium.io/v2 CiliumNetworkPolicy; helm-mcp-lib fills in every key left
+# out.
+ciliumNetworkPolicy: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json; skipProperties: true

@@ -1,6 +1,83 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$defs": {
+        "ciliumNetworkPolicy.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's cilium.io/v2 CiliumNetworkPolicy. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "egress": {
+                    "type": "array",
+                    "description": "The egress rules, each a CiliumNetworkPolicy egress rule, written as given after DNS to the cluster's resolvers through Cilium's DNS proxy, which the library always adds and toFQDNs rules need.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                    },
+                    "default": []
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Render the CiliumNetworkPolicy; the cluster must serve cilium.io/v2.",
+                    "default": true
+                },
+                "ingress": {
+                    "type": "array",
+                    "description": "The ingress rules, each a CiliumNetworkPolicy ingress rule, written as given after the kubelet's probes (the host and remote-node entities), which the library always admits. The default admits muster and agentgateway in the release namespace on the container port named http, and alloy-metrics in kube-system on the port named metrics. A list replaces the default.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                    },
+                    "default": [
+                        {
+                            "fromEndpoints": [
+                                {
+                                    "matchLabels": {
+                                        "app.kubernetes.io/name": "muster"
+                                    }
+                                },
+                                {
+                                    "matchLabels": {
+                                        "app.kubernetes.io/name": "agentgateway"
+                                    }
+                                }
+                            ],
+                            "toPorts": [
+                                {
+                                    "ports": [
+                                        {
+                                            "port": "http",
+                                            "protocol": "TCP"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "fromEndpoints": [
+                                {
+                                    "matchLabels": {
+                                        "app.kubernetes.io/instance": "alloy-metrics",
+                                        "app.kubernetes.io/name": "alloy",
+                                        "io.kubernetes.pod.namespace": "kube-system"
+                                    }
+                                }
+                            ],
+                            "toPorts": [
+                                {
+                                    "ports": [
+                                        {
+                                            "port": "metrics",
+                                            "protocol": "TCP"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        },
         "httpRoute.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
@@ -612,6 +689,85 @@
                 }
             }
         },
+        "networkPolicy.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's networking.k8s.io/v1 NetworkPolicy. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "egress": {
+                    "type": "array",
+                    "description": "The egress rules, each a NetworkPolicyEgressRule, written as given after DNS to the cluster's resolvers (kube-system's kube-dns, coredns and k8s-dns-node-cache pods on 53 and 1053), which the library always adds.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                    },
+                    "default": []
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Render the NetworkPolicy, for a cluster whose network plugin enforces it without Cilium.",
+                    "default": false
+                },
+                "ingress": {
+                    "type": "array",
+                    "description": "The ingress rules, each a NetworkPolicyIngressRule, written as given; an empty list admits no one. The default admits muster and agentgateway in the release namespace on the container port named http, and alloy-metrics in kube-system on the port named metrics. A list replaces the default.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                    },
+                    "default": [
+                        {
+                            "from": [
+                                {
+                                    "podSelector": {
+                                        "matchLabels": {
+                                            "app.kubernetes.io/name": "muster"
+                                        }
+                                    }
+                                },
+                                {
+                                    "podSelector": {
+                                        "matchLabels": {
+                                            "app.kubernetes.io/name": "agentgateway"
+                                        }
+                                    }
+                                }
+                            ],
+                            "ports": [
+                                {
+                                    "port": "http",
+                                    "protocol": "TCP"
+                                }
+                            ]
+                        },
+                        {
+                            "from": [
+                                {
+                                    "namespaceSelector": {
+                                        "matchLabels": {
+                                            "kubernetes.io/metadata.name": "kube-system"
+                                        }
+                                    },
+                                    "podSelector": {
+                                        "matchLabels": {
+                                            "app.kubernetes.io/instance": "alloy-metrics",
+                                            "app.kubernetes.io/name": "alloy"
+                                        }
+                                    }
+                                }
+                            ],
+                            "ports": [
+                                {
+                                    "port": "metrics",
+                                    "protocol": "TCP"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        },
         "oauth.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$defs": {
@@ -1082,6 +1238,12 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
+        "ciliumNetworkPolicy": {
+            "$ref": "#/$defs/ciliumNetworkPolicy.schema.json",
+            "type": "object",
+            "description": "The cilium.io/v2 CiliumNetworkPolicy; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
+        },
         "fullnameOverride": {
             "type": "string",
             "description": "Replaces the whole object name."
@@ -1138,6 +1300,12 @@
         "nameOverride": {
             "type": "string",
             "description": "Replaces the chart's name in object names and labels."
+        },
+        "networkPolicy": {
+            "$ref": "#/$defs/networkPolicy.schema.json",
+            "type": "object",
+            "description": "The networking.k8s.io/v1 NetworkPolicy; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
         },
         "oauth": {
             "$ref": "#/$defs/oauth.schema.json",

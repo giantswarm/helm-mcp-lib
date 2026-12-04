@@ -16,13 +16,15 @@ const library = "../helm/helm-mcp-lib"
 // parts maps each schema fragment below schemas/ to the library template that
 // renders its values merged over the library's defaults.
 var parts = map[string]string{
-	"httpRoute.schema.json":       "helm-mcp-lib.httpRoute.values",
-	"mcp.schema.json":             "helm-mcp-lib.mcp.values",
-	"metrics.schema.json":         "helm-mcp-lib.metrics.values",
-	"musterMCPServer.schema.json": "helm-mcp-lib.musterMCPServer.values",
-	"oauth.schema.json":           "helm-mcp-lib.oauth.values",
-	"service.schema.json":         "helm-mcp-lib.service.values",
-	"serviceAccount.schema.json":  "helm-mcp-lib.serviceAccount.values",
+	"ciliumNetworkPolicy.schema.json": "helm-mcp-lib.ciliumNetworkPolicy.values",
+	"httpRoute.schema.json":           "helm-mcp-lib.httpRoute.values",
+	"mcp.schema.json":                 "helm-mcp-lib.mcp.values",
+	"metrics.schema.json":             "helm-mcp-lib.metrics.values",
+	"musterMCPServer.schema.json":     "helm-mcp-lib.musterMCPServer.values",
+	"networkPolicy.schema.json":       "helm-mcp-lib.networkPolicy.values",
+	"oauth.schema.json":               "helm-mcp-lib.oauth.values",
+	"service.schema.json":             "helm-mcp-lib.service.values",
+	"serviceAccount.schema.json":      "helm-mcp-lib.serviceAccount.values",
 }
 
 // TestSchemaDefaultsMatchTheLibrary keeps the `default`s each schema fragment
