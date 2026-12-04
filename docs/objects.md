@@ -111,6 +111,22 @@ Without its own `parentRefs` it attaches to the platform's Gateway,
 `global.gatewayApi.parentRefs`, and without its own `hostnames` it matches
 `<fullname>.<global.domain>`, the host the OAuth issuer defaults to.
 
+A rule's `timeouts` are Gateway API's own (`request`, `backendRequest`, Standard
+since v1.2), in place of a gateway's own policy such as Envoy Gateway's
+BackendTrafficPolicy. `0s` turns a timeout off, for MCP responses that stream for
+long:
+
+```yaml
+httpRoute:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: 0s
+```
+
 | Value | Default |
 | --- | --- |
 | `httpRoute.enabled` | `false` |

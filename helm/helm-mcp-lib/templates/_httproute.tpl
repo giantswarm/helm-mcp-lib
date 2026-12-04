@@ -1,6 +1,6 @@
 {{/*
 The server's Gateway API HTTPRoute while httpRoute.enabled: each of
-httpRoute.rules, its matches and filters, sends requests to the Service's http
+httpRoute.rules, its matches, filters and timeouts, sends requests to the Service's http
 port. parentRefs default to the
 platform's global.gatewayApi.parentRefs, and hostnames to <fullname>.<global.domain>,
 the host the OAuth issuer defaults to. Call with the root context.
@@ -48,6 +48,10 @@ spec:
       {{- end }}
       {{- with .filters }}
       filters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .timeouts }}
+      timeouts:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       backendRefs:
