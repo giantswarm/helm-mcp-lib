@@ -28,6 +28,7 @@ var parts = map[string]string{
 	"musterMCPServer.schema.json":     "helm-mcp-lib.musterMCPServer.values",
 	"networkPolicy.schema.json":       "helm-mcp-lib.networkPolicy.values",
 	"oauth.schema.json":               "helm-mcp-lib.oauth.values",
+	"otel.schema.json":                "helm-mcp-lib.otel.values",
 	"service.schema.json":             "helm-mcp-lib.service.values",
 	"serviceAccount.schema.json":      "helm-mcp-lib.serviceAccount.values",
 }

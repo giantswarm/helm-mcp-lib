@@ -43,6 +43,7 @@ spec:
           env:
             {{- include "helm-mcp-lib.oauth.env" . | nindent 12 }}
             {{- include "helm-mcp-lib.mcp.env" . | nindent 12 }}
+            {{- include "helm-mcp-lib.observability.env" . | nindent 12 }}
           volumeMounts:
             {{- include "helm-mcp-lib.oauth.volumeMounts" . | nindent 12 }}
       volumes:

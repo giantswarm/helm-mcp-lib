@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -39,8 +40,13 @@ type keyItems struct {
 type podSpec struct {
 	Containers []struct {
 		Env []struct {
-			Name  string `yaml:"name"`
-			Value string `yaml:"value"`
+			Name      string `yaml:"name"`
+			Value     string `yaml:"value"`
+			ValueFrom struct {
+				FieldRef struct {
+					FieldPath string `yaml:"fieldPath"`
+				} `yaml:"fieldRef"`
+			} `yaml:"valueFrom"`
 		} `yaml:"env"`
 		VolumeMounts []struct {
 			Name      string `yaml:"name"`
@@ -56,6 +62,8 @@ type podSpec struct {
 			} `yaml:"sources"`
 		} `yaml:"projected"`
 	} `yaml:"volumes"`
+	// fields are the downward-API values the kubelet would give the pod.
+	fields map[string]string
 }
 
 func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
@@ -208,8 +216,18 @@ func render(t *testing.T, helm, values string, overrides ...string) podSpec {
 		} `yaml:"spec"`
 	}
 	require.NoError(t, yaml.Unmarshal(out, &deployment))
-	return deployment.Spec.Template.Spec
+	pod := deployment.Spec.Template.Spec
+	pod.fields = map[string]string{
+		"metadata.namespace": "ns",
+		"metadata.name":      "r-mcp-server-0",
+		"spec.nodeName":      "node-1",
+	}
+	return pod
 }
+
+// dependentVariable is a $(VAR) reference, which the kubelet expands from the
+// variables defined before it in the container's env.
+var dependentVariable = regexp.MustCompile(`\$\([A-Za-z_][A-Za-z0-9_.-]*\)`)
 
 // setEnv writes the files the pod's projected volumes would hold below a
 // temporary root, as the kubelet would from cluster, and sets the container's
@@ -241,11 +259,24 @@ func setEnv(t *testing.T, pod podSpec, cluster objects) {
 			}
 		}
 	}
+	defined := map[string]string{}
 	for _, env := range container.Env {
 		value := env.Value
+		if path := env.ValueFrom.FieldRef.FieldPath; path != "" {
+			field, ok := pod.fields[path]
+			require.True(t, ok, "env %s reads field %s, which the test pod has no value for", env.Name, path)
+			value = field
+		}
+		value = dependentVariable.ReplaceAllStringFunc(value, func(reference string) string {
+			if resolved, ok := defined[reference[2:len(reference)-1]]; ok {
+				return resolved
+			}
+			return reference
+		})
 		for _, dir := range mounts {
 			value = strings.ReplaceAll(value, dir+"/", filepath.Join(root, dir)+"/")
 		}
+		defined[env.Name] = value
 		t.Setenv(env.Name, value)
 	}
 }
