@@ -13,8 +13,8 @@ It renders [mcp-oauth](https://github.com/giantswarm/mcp-oauth)'s configuration:
 becomes the `OAUTH_*` environment variables `oauthconfig.SettingsFromEnv` reads, and
 every secret becomes a file the container reads through an `OAUTH_*_FILE` variable.
 
-It also renders the objects' names and labels, the Service and the ServiceAccount
-([docs/objects.md](docs/objects.md)).
+It also renders the objects' names and labels, the Service, the ServiceAccount, the
+HTTPRoute and the ServiceMonitor ([docs/objects.md](docs/objects.md)).
 
 ## Usage
 

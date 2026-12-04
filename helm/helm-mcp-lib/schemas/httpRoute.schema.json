@@ -1,0 +1,110 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "description": "The server's Gateway API HTTPRoute. helm-mcp-lib fills in every key left out.",
+    "additionalProperties": false,
+    "properties": {
+        "annotations": {
+            "type": "object",
+            "description": "Annotations of the HTTPRoute.",
+            "default": {},
+            "additionalProperties": {
+                "type": "string"
+            }
+        },
+        "enabled": {
+            "type": "boolean",
+            "description": "Render the HTTPRoute.",
+            "default": false
+        },
+        "hostnames": {
+            "type": "array",
+            "description": "Hostnames the route matches; empty means <fullname>.<global.domain> when global.domain is set, else the listener's.",
+            "default": [],
+            "items": {
+                "type": "string"
+            }
+        },
+        "labels": {
+            "type": "object",
+            "description": "Labels of the HTTPRoute, after the library's own.",
+            "default": {},
+            "additionalProperties": {
+                "type": "string"
+            }
+        },
+        "parentRefs": {
+            "type": "array",
+            "description": "The Gateways or listeners the route attaches to; empty means global.gatewayApi.parentRefs. One of the two is required while enabled.",
+            "default": [],
+            "items": {
+                "type": "object",
+                "required": [
+                    "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "group": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "namespace": {
+                        "type": "string"
+                    },
+                    "port": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                    },
+                    "sectionName": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "rules": {
+            "type": "array",
+            "description": "The route's rules, as in helm create: each rule's matches and filters are Gateway API HTTPRouteMatch and HTTPRouteFilter objects; the library adds the backendRef to the Service's http port.",
+            "default": [
+                {
+                    "matches": [
+                        {
+                            "path": {
+                                "type": "PathPrefix",
+                                "value": "/"
+                            }
+                        }
+                    ]
+                }
+            ],
+            "minItems": 1,
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "filters": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "description": "A Gateway API HTTPRouteFilter.",
+                            "additionalProperties": true
+                        }
+                    },
+                    "matches": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "description": "A Gateway API HTTPRouteMatch.",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

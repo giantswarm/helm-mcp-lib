@@ -1,0 +1,152 @@
+suite: httproute
+templates:
+  - templates/httproute.yaml
+release:
+  name: r
+  namespace: ns
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: refuses an enabled route without parentRefs
+    set:
+      httpRoute:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: httpRoute.parentRefs (or global.gatewayApi.parentRefs) is required when httpRoute.enabled is true
+  - it: routes every path to the Service's http port
+    set:
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+            namespace: envoy-gateway-system
+            sectionName: https
+        hostnames:
+          - mcp.example.com
+        annotations:
+          example.com/owner: team
+        labels:
+          example.com/route: public
+    asserts:
+      - equal:
+          path: metadata.name
+          value: r-mcp-server
+      - equal:
+          path: metadata.namespace
+          value: ns
+      - equal:
+          path: metadata.labels["example.com/route"]
+          value: public
+      - equal:
+          path: metadata.annotations
+          value:
+            example.com/owner: team
+      - equal:
+          path: spec
+          value:
+            parentRefs:
+              - name: gateway
+                namespace: envoy-gateway-system
+                sectionName: https
+            hostnames:
+              - mcp.example.com
+            rules:
+              - matches:
+                  - path:
+                      type: PathPrefix
+                      value: /
+                backendRefs:
+                  - name: r-mcp-server
+                    port: 8080
+  - it: keeps the chart's rules and their filters, to service.port
+    set:
+      service:
+        port: 80
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /api/v1/
+            filters:
+              - type: RequestHeaderModifier
+                requestHeaderModifier:
+                  remove:
+                    - X-Debug
+          - matches:
+              - path:
+                  type: Exact
+                  value: /healthz
+    asserts:
+      - notExists:
+          path: spec.hostnames
+      - equal:
+          path: spec.rules
+          value:
+            - matches:
+                - path:
+                    type: PathPrefix
+                    value: /api/v1/
+              filters:
+                - type: RequestHeaderModifier
+                  requestHeaderModifier:
+                    remove:
+                      - X-Debug
+              backendRefs:
+                - name: r-mcp-server
+                  port: 80
+            - matches:
+                - path:
+                    type: Exact
+                    value: /healthz
+              backendRefs:
+                - name: r-mcp-server
+                  port: 80
+  - it: attaches to the platform's Gateway on <fullname>.<global.domain>
+    set:
+      global:
+        domain: example.com
+        gatewayApi:
+          parentRefs:
+            - name: platform
+              namespace: envoy-gateway-system
+      httpRoute:
+        enabled: true
+    asserts:
+      - equal:
+          path: spec.parentRefs
+          value:
+            - name: platform
+              namespace: envoy-gateway-system
+      - equal:
+          path: spec.hostnames
+          value:
+            - r-mcp-server.example.com
+  - it: keeps the route's own parentRefs and hostnames over the platform's
+    set:
+      global:
+        domain: example.com
+        gatewayApi:
+          parentRefs:
+            - name: platform
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: own
+        hostnames:
+          - mcp.example.org
+    asserts:
+      - equal:
+          path: spec.parentRefs
+          value:
+            - name: own
+      - equal:
+          path: spec.hostnames
+          value:
+            - mcp.example.org

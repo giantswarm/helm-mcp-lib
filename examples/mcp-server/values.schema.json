@@ -1,6 +1,116 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$defs": {
+        "httpRoute.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's Gateway API HTTPRoute. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "annotations": {
+                    "type": "object",
+                    "description": "Annotations of the HTTPRoute.",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "default": {}
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Render the HTTPRoute.",
+                    "default": false
+                },
+                "hostnames": {
+                    "type": "array",
+                    "description": "Hostnames the route matches; empty means <fullname>.<global.domain> when global.domain is set, else the listener's.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "default": []
+                },
+                "labels": {
+                    "type": "object",
+                    "description": "Labels of the HTTPRoute, after the library's own.",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "default": {}
+                },
+                "parentRefs": {
+                    "type": "array",
+                    "description": "The Gateways or listeners the route attaches to; empty means global.gatewayApi.parentRefs. One of the two is required while enabled.",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "name"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                            "group": {
+                                "type": "string"
+                            },
+                            "kind": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "namespace": {
+                                "type": "string"
+                            },
+                            "port": {
+                                "type": "integer",
+                                "maximum": 65535,
+                                "minimum": 1
+                            },
+                            "sectionName": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "default": []
+                },
+                "rules": {
+                    "type": "array",
+                    "description": "The route's rules, as in helm create: each rule's matches and filters are Gateway API HTTPRouteMatch and HTTPRouteFilter objects; the library adds the backendRef to the Service's http port.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "filters": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "description": "A Gateway API HTTPRouteFilter.",
+                                    "additionalProperties": true
+                                }
+                            },
+                            "matches": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "description": "A Gateway API HTTPRouteMatch.",
+                                    "additionalProperties": true
+                                }
+                            }
+                        }
+                    },
+                    "default": [
+                        {
+                            "matches": [
+                                {
+                                    "path": {
+                                        "type": "PathPrefix",
+                                        "value": "/"
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    "minItems": 1
+                }
+            }
+        },
         "metrics.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
@@ -18,6 +128,33 @@
                     "default": 9464,
                     "maximum": 65535,
                     "minimum": 1
+                },
+                "serviceMonitor": {
+                    "type": "object",
+                    "description": "The server's Prometheus Operator ServiceMonitor, rendered while enabled is true here and on the metrics block.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean",
+                            "description": "Render the ServiceMonitor; the cluster must serve monitoring.coreos.com/v1.",
+                            "default": false
+                        },
+                        "interval": {
+                            "type": "string",
+                            "description": "The scrape interval; empty uses Prometheus's.",
+                            "default": "60s"
+                        },
+                        "labels": {
+                            "type": "object",
+                            "description": "Labels of the ServiceMonitor. observability.giantswarm.io/tenant is required: it routes the series to their tenant.",
+                            "additionalProperties": {
+                                "type": "string"
+                            },
+                            "default": {
+                                "observability.giantswarm.io/tenant": "giantswarm"
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -470,9 +607,9 @@
                     },
                     "default": {}
                 },
-                "automountServiceAccountToken": {
+                "automount": {
                     "type": "boolean",
-                    "description": "The ServiceAccount's automountServiceAccountToken. A pod that calls the Kubernetes API sets automountServiceAccountToken in its own spec.",
+                    "description": "Set the ServiceAccount's automountServiceAccountToken, as helm create's serviceAccount.automount. A pod that calls the Kubernetes API sets automountServiceAccountToken in its own spec.",
                     "default": false
                 },
                 "create": {
@@ -504,6 +641,12 @@
             "type": "object",
             "title": "Library chart",
             "additionalProperties": true
+        },
+        "httpRoute": {
+            "$ref": "#/$defs/httpRoute.schema.json",
+            "type": "object",
+            "description": "The Gateway API HTTPRoute; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
         },
         "image": {
             "type": "object",
@@ -537,7 +680,7 @@
                 "metrics": {
                     "$ref": "#/$defs/metrics.schema.json",
                     "type": "object",
-                    "description": "The metrics endpoint; helm-mcp-lib fills in every key left out.",
+                    "description": "The metrics endpoint and its ServiceMonitor; helm-mcp-lib fills in every key left out.",
                     "unevaluatedProperties": false
                 }
             }
