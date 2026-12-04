@@ -17,6 +17,11 @@ const library = "../helm/helm-mcp-lib"
 // renders its values merged over the library's defaults.
 var parts = map[string]string{
 	"ciliumNetworkPolicy.schema.json": "helm-mcp-lib.ciliumNetworkPolicy.values",
+	"livenessProbe.schema.json":       "helm-mcp-lib.livenessProbe.values",
+	"podSecurityContext.schema.json":  "helm-mcp-lib.podSecurityContext.values",
+	"readinessProbe.schema.json":      "helm-mcp-lib.readinessProbe.values",
+	"securityContext.schema.json":     "helm-mcp-lib.securityContext.values",
+	"startupProbe.schema.json":        "helm-mcp-lib.startupProbe.values",
 	"httpRoute.schema.json":           "helm-mcp-lib.httpRoute.values",
 	"mcp.schema.json":                 "helm-mcp-lib.mcp.values",
 	"metrics.schema.json":             "helm-mcp-lib.metrics.values",

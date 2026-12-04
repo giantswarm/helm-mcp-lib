@@ -15,7 +15,8 @@ every secret becomes a file the container reads through an `OAUTH_*_FILE` variab
 
 It also renders the objects' names and labels, the Service, the ServiceAccount, the
 HTTPRoute, the ServiceMonitor, muster's MCPServer and the network policies
-([docs/objects.md](docs/objects.md)).
+([docs/objects.md](docs/objects.md)), and the pod's security contexts, probes and
+mcp-toolkit's origin policy ([docs/pod.md](docs/pod.md)).
 
 ## Usage
 

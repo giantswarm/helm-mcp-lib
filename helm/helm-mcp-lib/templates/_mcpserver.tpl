@@ -118,8 +118,37 @@ as its `default`s.
 */}}
 {{- define "helm-mcp-lib.mcp.defaults" -}}
 path: /mcp
+allowedHosts: []
+allowedOrigins: []
 {{- end -}}
 
 {{- define "helm-mcp-lib.mcp.values" -}}
 {{- toJson (mergeOverwrite (include "helm-mcp-lib.mcp.defaults" . | fromYaml) (.Values.mcp | default dict)) -}}
+{{- end -}}
+
+{{/*
+Container env entries for mcp-toolkit's httpx.OriginPolicyFromEnv:
+MCP_ALLOWED_HOSTS and MCP_ALLOWED_ORIGINS, comma-separated, from mcp.allowedHosts and
+mcp.allowedOrigins, each only while set. Call with the root context:
+
+  env:
+    {{- include "helm-mcp-lib.mcp.env" . | nindent 12 }}
+*/}}
+{{- define "helm-mcp-lib.mcp.env" -}}
+{{- $mcp := include "helm-mcp-lib.mcp.values" . | fromJson -}}
+{{- $env := list -}}
+{{- with $mcp.allowedHosts -}}
+{{- $env = append $env (dict "name" "MCP_ALLOWED_HOSTS" "value" (join "," .)) -}}
+{{- end -}}
+{{- with $mcp.allowedOrigins -}}
+{{- range . -}}
+{{- if not (regexMatch "^https?://[^/?#]+$" .) -}}
+{{- fail (printf "mcp.allowedOrigins: %q must be scheme://host[:port] with scheme http or https" .) -}}
+{{- end -}}
+{{- end -}}
+{{- $env = append $env (dict "name" "MCP_ALLOWED_ORIGINS" "value" (join "," .)) -}}
+{{- end -}}
+{{- with $env -}}
+{{- toYaml . -}}
+{{- end -}}
 {{- end -}}
