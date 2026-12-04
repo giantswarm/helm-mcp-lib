@@ -29,3 +29,10 @@ nameOverride: ""
 
 # -- Replaces the whole object name.
 fullnameOverride: ""
+
+# -- The MCP endpoint; helm-mcp-lib fills in every key left out.
+mcp: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/mcp.schema.json; skipProperties: true
+
+muster:
+  # -- The muster MCPServer; helm-mcp-lib fills in every key left out.
+  mcpServer: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/musterMCPServer.schema.json; skipProperties: true

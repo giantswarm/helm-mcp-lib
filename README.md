@@ -14,7 +14,7 @@ becomes the `OAUTH_*` environment variables `oauthconfig.SettingsFromEnv` reads,
 every secret becomes a file the container reads through an `OAUTH_*_FILE` variable.
 
 It also renders the objects' names and labels, the Service, the ServiceAccount, the
-HTTPRoute and the ServiceMonitor ([docs/objects.md](docs/objects.md)).
+HTTPRoute, the ServiceMonitor and muster's MCPServer ([docs/objects.md](docs/objects.md)).
 
 ## Usage
 

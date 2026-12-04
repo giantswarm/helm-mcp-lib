@@ -1,0 +1,14 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "description": "The server's MCP endpoint. helm-mcp-lib fills in every key left out.",
+    "additionalProperties": false,
+    "properties": {
+        "path": {
+            "type": "string",
+            "description": "The MCP endpoint's path on the http port.",
+            "default": "/mcp",
+            "pattern": "^/"
+        }
+    }
+}
