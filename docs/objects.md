@@ -1,4 +1,4 @@
-# Names, labels, Service, ServiceAccount, HTTPRoute and ServiceMonitor
+# Names, labels, Service, ServiceAccount, HTTPRoute, ServiceMonitor and MCPServer
 
 Every template takes the root context.
 
@@ -13,6 +13,7 @@ Every template takes the root context.
 | `helm-mcp-lib.serviceAccountName` | the name the pod runs as |
 | `helm-mcp-lib.httpRoute` | the Gateway API HTTPRoute while `httpRoute.enabled` |
 | `helm-mcp-lib.serviceMonitor` | the Prometheus Operator ServiceMonitor, from `observability.metrics` |
+| `helm-mcp-lib.musterMCPServer` | muster's MCPServer while `muster.mcpServer.enabled`, from `muster.mcpServer`, `mcp.path` and `oauth.enabled` |
 
 A server chart's templates are one line each:
 
@@ -142,3 +143,45 @@ it writes to no tenant.
 
 [`schemas/metrics.schema.json`](../helm/helm-mcp-lib/schemas/metrics.schema.json)
 describes each key.
+
+## muster MCPServer
+
+The MCPServer registers the server with muster: `type: streamable-http` and `url:
+http://<fullname>.<namespace>.svc.cluster.local:<service.port><mcp.path>` come from
+the library. Every other field of `muster.mcpServer` is the
+[MCPServer](https://github.com/giantswarm/muster) spec field of the same name, written
+as given; muster's CRD validates them, and the values schema carries the CRD's own
+schema for each.
+
+| Value | Default |
+| --- | --- |
+| `muster.mcpServer.enabled` | `false`; the cluster must serve `muster.giantswarm.io/v1alpha1` |
+| `muster.mcpServer.name` | the chart's name, also the `muster.giantswarm.io/type` label |
+| `muster.mcpServer.displayName` | none; the `ui.giantswarm.io/display-name` annotation |
+| `muster.mcpServer.labels` | `{}`, after the library's labels |
+| `muster.mcpServer.autoStart` | `true` |
+| `muster.mcpServer.suspended` | `false` |
+| `muster.mcpServer.timeout` | `0`, muster's default |
+| `muster.mcpServer.description`, `toolPrefix`, `approval`, `family`, `headers`, `headersFrom`, `requestMeta`, `progress` | none |
+| `mcp.path` | `/mcp` |
+
+`spec.auth` renders while `oauth.enabled`:
+
+| Value | Default |
+| --- | --- |
+| `muster.mcpServer.auth.type` | `oauth` |
+| `muster.mcpServer.auth.forwardToken` | `true`; not rendered while `authorizationServer` or `tokenExchange.enabled` is set, which the CRD does not combine with it |
+| `muster.mcpServer.auth.requiredAudiences` | `global.identity.kubernetes.audiences` |
+| `muster.mcpServer.auth.forwardIdentity` | `false` |
+| `muster.mcpServer.auth.providerApps`, `authorizationServer`, `grantScope`, `principalAudience`, `tokenExchange`, `sigv4` | none |
+
+[`schemas/musterMCPServer.schema.json`](../helm/helm-mcp-lib/schemas/musterMCPServer.schema.json)
+and [`schemas/mcp.schema.json`](../helm/helm-mcp-lib/schemas/mcp.schema.json) describe
+each key:
+
+```yaml
+mcp: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/mcp.schema.json; skipProperties: true
+
+muster:
+  mcpServer: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/musterMCPServer.schema.json; skipProperties: true
+```

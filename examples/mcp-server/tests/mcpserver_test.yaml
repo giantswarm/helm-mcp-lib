@@ -1,0 +1,173 @@
+suite: muster mcpserver
+templates:
+  - templates/mcpserver.yaml
+release:
+  name: r
+  namespace: ns
+values:
+  - values/platform.yaml
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: registers the Service with the forwarded token and the platform's audiences
+    set:
+      muster:
+        mcpServer:
+          enabled: true
+          displayName: MCP Server
+          description: An example server
+          labels:
+            agent-platform.giantswarm.io/tool-group: agent-platform
+    asserts:
+      - equal:
+          path: metadata.name
+          value: mcp-server
+      - equal:
+          path: metadata.labels["muster.giantswarm.io/type"]
+          value: mcp-server
+      - equal:
+          path: metadata.labels["agent-platform.giantswarm.io/tool-group"]
+          value: agent-platform
+      - equal:
+          path: metadata.annotations
+          value:
+            ui.giantswarm.io/display-name: MCP Server
+      - equal:
+          path: spec
+          value:
+            type: streamable-http
+            url: http://r-mcp-server.ns.svc.cluster.local:8080/mcp
+            autoStart: true
+            description: An example server
+            auth:
+              type: oauth
+              forwardToken: true
+              requiredAudiences:
+                - kubernetes
+                - mcp
+  - it: passes every HTTP server field through as written
+    set:
+      service:
+        port: 80
+      mcp:
+        path: /v1/mcp
+      muster:
+        mcpServer:
+          enabled: true
+          name: example
+          autoStart: false
+          suspended: true
+          timeout: 60
+          toolPrefix: ex
+          approval:
+            rule: Ask
+            tools:
+              list_things: Allow
+          family:
+            name: example
+            instanceArg: cluster
+          headers:
+            X-Team: bumblebee
+          headersFrom:
+            - name: X-Api-Key
+              valueFrom:
+                type: Secret
+                name: example
+                key: api-key
+          requestMeta:
+            tenant: giantswarm
+          progress:
+            maxDuration: 120
+          auth:
+            requiredAudiences:
+              - own
+            providerApps:
+              - github
+            grantScope: subject
+    asserts:
+      - equal:
+          path: spec.url
+          value: http://r-mcp-server.ns.svc.cluster.local:80/v1/mcp
+      - equal:
+          path: spec.autoStart
+          value: false
+      - equal:
+          path: spec.suspended
+          value: true
+      - equal:
+          path: spec.timeout
+          value: 60
+      - equal:
+          path: spec.toolPrefix
+          value: ex
+      - equal:
+          path: spec.approval
+          value:
+            rule: Ask
+            tools:
+              list_things: Allow
+      - equal:
+          path: spec.family
+          value:
+            name: example
+            instanceArg: cluster
+      - equal:
+          path: spec.headers
+          value:
+            X-Team: bumblebee
+      - equal:
+          path: spec.headersFrom[0].name
+          value: X-Api-Key
+      - equal:
+          path: spec.requestMeta
+          value:
+            tenant: giantswarm
+      - equal:
+          path: spec.progress
+          value:
+            maxDuration: 120
+      - equal:
+          path: spec.auth
+          value:
+            type: oauth
+            forwardToken: true
+            requiredAudiences:
+              - own
+            providerApps:
+              - github
+            grantScope: subject
+  - it: pins an authorization server without forwardToken
+    set:
+      muster:
+        mcpServer:
+          enabled: true
+          auth:
+            forwardIdentity: true
+            grantScope: subject
+            authorizationServer:
+              issuer: https://github.com
+              authorizationEndpoint: https://github.com/login/oauth/authorize
+              tokenEndpoint: https://github.com/login/oauth/access_token
+              clientCredentialsSecretRef:
+                name: github-app
+    asserts:
+      - notExists:
+          path: spec.auth.forwardToken
+      - equal:
+          path: spec.auth.forwardIdentity
+          value: true
+      - equal:
+          path: spec.auth.authorizationServer.issuer
+          value: https://github.com
+  - it: leaves auth out without OAuth
+    set:
+      oauth:
+        enabled: false
+      muster:
+        mcpServer:
+          enabled: true
+    asserts:
+      - notExists:
+          path: spec.auth
