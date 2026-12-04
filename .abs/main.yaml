@@ -4,5 +4,4 @@ chart-dir: ./helm/helm-mcp-lib
 destination: ./build
 helm-template-extra-values: ./helm/helm-mcp-lib/ci/ci-values.yaml
 # A library chart emits no resources carrying team labels.
-giantswarm-validator-ignored-checks:
-  - C0001
+giantswarm-validator-ignored-checks: C0001
