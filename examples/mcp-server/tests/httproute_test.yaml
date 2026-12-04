@@ -150,3 +150,32 @@ tests:
           path: spec.hostnames
           value:
             - mcp.example.org
+  - it: passes a rule's timeouts, so long MCP streams are not cut
+    set:
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /mcp
+            timeouts:
+              request: 0s
+    asserts:
+      - equal:
+          path: spec.rules[0].timeouts
+          value:
+            request: 0s
+  - it: refuses a timeout that is not a Gateway API duration
+    set:
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+        rules:
+          - timeouts:
+              request: 1 minute
+    asserts:
+      - failedTemplate: {}

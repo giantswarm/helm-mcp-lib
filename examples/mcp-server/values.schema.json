@@ -4433,7 +4433,7 @@
                 },
                 "rules": {
                     "type": "array",
-                    "description": "The route's rules, as in helm create: each rule's matches and filters are Gateway API HTTPRouteMatch and HTTPRouteFilter objects; the library adds the backendRef to the Service's http port.",
+                    "description": "The route's rules, as in helm create: each rule's matches, filters and timeouts are Gateway API HTTPRouteMatch, HTTPRouteFilter and HTTPRouteTimeouts objects; the library adds the backendRef to the Service's http port.",
                     "items": {
                         "type": "object",
                         "additionalProperties": false,
@@ -4452,6 +4452,23 @@
                                     "type": "object",
                                     "description": "A Gateway API HTTPRouteMatch.",
                                     "additionalProperties": true
+                                }
+                            },
+                            "timeouts": {
+                                "type": "object",
+                                "description": "The rule's Gateway API HTTPRouteTimeouts (Standard since Gateway API v1.2). 0s turns a timeout off, e.g. request: 0s for long MCP streams.",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "backendRequest": {
+                                        "type": "string",
+                                        "description": "The time the gateway waits for one request to the backend, retries apart; at most request.",
+                                        "pattern": "^([0-9]{1,5}(h|m|s|ms)){1,4}$"
+                                    },
+                                    "request": {
+                                        "type": "string",
+                                        "description": "The time the gateway waits for the whole response to a request.",
+                                        "pattern": "^([0-9]{1,5}(h|m|s|ms)){1,4}$"
+                                    }
                                 }
                             }
                         }
