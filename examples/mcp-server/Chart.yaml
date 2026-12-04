@@ -1,6 +1,8 @@
 apiVersion: v2
 name: mcp-server
-description: Example MCP server chart that renders its OAuth setup with helm-mcp-lib.
+description: Example MCP server chart that renders its objects with helm-mcp-lib.
+annotations:
+  io.giantswarm.application.team: bumblebee
 type: application
 version: 0.1.0
 appVersion: "0.1.0"

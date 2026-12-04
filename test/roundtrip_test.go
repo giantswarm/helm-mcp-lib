@@ -198,7 +198,7 @@ func run(t *testing.T, name string, args ...string) []byte {
 // with one of its unit-test values files.
 func render(t *testing.T, helm, values string, overrides ...string) podSpec {
 	t.Helper()
-	arguments := []string{"template", "r", chart, "-f", filepath.Join(chart, "tests", "values", values)}
+	arguments := []string{"template", "r", chart, "--show-only", "templates/deployment.yaml", "-f", filepath.Join(chart, "tests", "values", values)}
 	out := run(t, helm, append(arguments, overrides...)...)
 	var deployment struct {
 		Spec struct {

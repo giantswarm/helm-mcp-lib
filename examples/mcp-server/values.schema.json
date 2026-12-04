@@ -1,6 +1,26 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$defs": {
+        "metrics.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's Prometheus metrics endpoint. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Expose the container port named metrics on the Service.",
+                    "default": true
+                },
+                "port": {
+                    "type": "integer",
+                    "description": "The metrics port, on the container and the Service.",
+                    "default": 9464,
+                    "maximum": 65535,
+                    "minimum": 1
+                }
+            }
+        },
         "oauth.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$defs": {
@@ -358,11 +378,123 @@
                     }
                 }
             }
+        },
+        "service.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's Service. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "description": "The Service type.",
+                    "enum": [
+                        "ClusterIP",
+                        "NodePort",
+                        "LoadBalancer"
+                    ],
+                    "default": "ClusterIP"
+                },
+                "extraPorts": {
+                    "type": "array",
+                    "description": "More Service ports after http and metrics, each a Kubernetes ServicePort.",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "name",
+                            "port"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                            "appProtocol": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "nodePort": {
+                                "type": "integer",
+                                "maximum": 65535,
+                                "minimum": 1
+                            },
+                            "port": {
+                                "type": "integer",
+                                "maximum": 65535,
+                                "minimum": 1
+                            },
+                            "protocol": {
+                                "type": "string",
+                                "enum": [
+                                    "TCP",
+                                    "UDP",
+                                    "SCTP"
+                                ]
+                            },
+                            "targetPort": {
+                                "description": "A container port number or name.",
+                                "oneOf": [
+                                    {
+                                        "type": "integer",
+                                        "maximum": 65535,
+                                        "minimum": 1
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "default": []
+                },
+                "port": {
+                    "type": "integer",
+                    "description": "The Service port of the http port, the server's MCP endpoint; the container port must be named http.",
+                    "default": 8080,
+                    "maximum": 65535,
+                    "minimum": 1
+                }
+            }
+        },
+        "serviceAccount.schema.json": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "description": "The server's ServiceAccount. helm-mcp-lib fills in every key left out.",
+            "additionalProperties": false,
+            "properties": {
+                "annotations": {
+                    "type": "object",
+                    "description": "Annotations of the ServiceAccount.",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "default": {}
+                },
+                "automountServiceAccountToken": {
+                    "type": "boolean",
+                    "description": "The ServiceAccount's automountServiceAccountToken. A pod that calls the Kubernetes API sets automountServiceAccountToken in its own spec.",
+                    "default": false
+                },
+                "create": {
+                    "type": "boolean",
+                    "description": "Create the ServiceAccount.",
+                    "default": true
+                },
+                "name": {
+                    "type": "string",
+                    "description": "The ServiceAccount's name; empty means the fullname while create, else the namespace's default.",
+                    "default": ""
+                }
+            }
         }
     },
     "type": "object",
     "additionalProperties": false,
     "properties": {
+        "fullnameOverride": {
+            "type": "string",
+            "description": "Replaces the whole object name."
+        },
         "global": {
             "type": "object",
             "description": "Shared with the platform; the library reads `global.domain` and `global.identity`.",
@@ -388,10 +520,38 @@
                 }
             }
         },
+        "nameOverride": {
+            "type": "string",
+            "description": "Replaces the chart's name in object names and labels."
+        },
         "oauth": {
             "$ref": "#/$defs/oauth.schema.json",
             "type": "object",
             "description": "mcp-oauth settings; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
+        },
+        "observability": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "metrics": {
+                    "$ref": "#/$defs/metrics.schema.json",
+                    "type": "object",
+                    "description": "The metrics endpoint; helm-mcp-lib fills in every key left out.",
+                    "unevaluatedProperties": false
+                }
+            }
+        },
+        "service": {
+            "$ref": "#/$defs/service.schema.json",
+            "type": "object",
+            "description": "The Service; helm-mcp-lib fills in every key left out.",
+            "unevaluatedProperties": false
+        },
+        "serviceAccount": {
+            "$ref": "#/$defs/serviceAccount.schema.json",
+            "type": "object",
+            "description": "The ServiceAccount; helm-mcp-lib fills in every key left out.",
             "unevaluatedProperties": false
         }
     }

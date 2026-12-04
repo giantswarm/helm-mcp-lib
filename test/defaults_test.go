@@ -1,8 +1,10 @@
 package test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -11,9 +13,18 @@ import (
 
 const library = "../helm/helm-mcp-lib"
 
-// TestSchemaDefaultsMatchTheLibrary keeps the `default`s that
-// schemas/oauth.schema.json documents equal to the values the library
-// renders for a chart that sets no oauth block.
+// parts maps each schema fragment below schemas/ to the library template that
+// renders its values merged over the library's defaults.
+var parts = map[string]string{
+	"metrics.schema.json":        "helm-mcp-lib.metrics.values",
+	"oauth.schema.json":          "helm-mcp-lib.oauth.values",
+	"service.schema.json":        "helm-mcp-lib.service.values",
+	"serviceAccount.schema.json": "helm-mcp-lib.serviceAccount.values",
+}
+
+// TestSchemaDefaultsMatchTheLibrary keeps the `default`s each schema fragment
+// documents equal to the values the library renders for a chart that sets
+// none of them.
 func TestSchemaDefaultsMatchTheLibrary(t *testing.T) {
 	helm := os.Getenv("HELM")
 	if helm == "" {
@@ -21,6 +32,14 @@ func TestSchemaDefaultsMatchTheLibrary(t *testing.T) {
 	}
 	lib, err := filepath.Abs(library)
 	require.NoError(t, err)
+
+	fragments, err := filepath.Glob(filepath.Join(library, "schemas", "*.schema.json"))
+	require.NoError(t, err)
+	names := make([]string, 0, len(fragments))
+	for _, fragment := range fragments {
+		names = append(names, filepath.Base(fragment))
+	}
+	require.ElementsMatch(t, slices.Collect(maps.Keys(parts)), names, "every schema fragment needs its values template in parts")
 
 	chart := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(chart, "Chart.yaml"), []byte(`apiVersion: v2
@@ -31,20 +50,26 @@ dependencies:
     version: ">= 0.0.0-0"
     repository: file://`+lib+"\n"), 0o600))
 	require.NoError(t, os.Mkdir(filepath.Join(chart, "templates"), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(chart, "templates", "oauth.json"), []byte(`{{ include "helm-mcp-lib.oauth.values" . }}`), 0o600))
+	for fragment, template := range parts {
+		require.NoError(t, os.WriteFile(filepath.Join(chart, "templates", fragment), []byte(`{{ include "`+template+`" . }}`), 0o600))
+	}
 	run(t, helm, "dependency", "update", chart)
 
-	// YAML decodes the rendered JSON behind helm's "# Source" header, and the
-	// schema, into the same Go types.
-	var rendered map[string]any
-	require.NoError(t, yaml.Unmarshal(run(t, helm, "template", "r", chart, "--show-only", "templates/oauth.json"), &rendered))
+	for fragment := range parts {
+		t.Run(fragment, func(t *testing.T) {
+			// YAML decodes the rendered JSON behind helm's "# Source" header,
+			// and the schema, into the same Go types.
+			var rendered map[string]any
+			require.NoError(t, yaml.Unmarshal(run(t, helm, "template", "r", chart, "--show-only", "templates/"+fragment), &rendered))
 
-	raw, err := os.ReadFile(filepath.Join(library, "schemas", "oauth.schema.json"))
-	require.NoError(t, err)
-	var schema map[string]any
-	require.NoError(t, yaml.Unmarshal(raw, &schema))
+			raw, err := os.ReadFile(filepath.Join(library, "schemas", fragment))
+			require.NoError(t, err)
+			var schema map[string]any
+			require.NoError(t, yaml.Unmarshal(raw, &schema))
 
-	require.Equal(t, schemaDefaults(schema), rendered)
+			require.Equal(t, schemaDefaults(schema), rendered)
+		})
+	}
 }
 
 // schemaDefaults returns a node's `default`, or for an object without one
