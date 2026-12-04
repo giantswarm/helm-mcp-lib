@@ -1,4 +1,4 @@
-# Names, labels, Service, ServiceAccount, HTTPRoute, ServiceMonitor and MCPServer
+# Names, labels, Service, ServiceAccount, HTTPRoute, ServiceMonitor, MCPServer and network policies
 
 Every template takes the root context.
 
@@ -14,6 +14,8 @@ Every template takes the root context.
 | `helm-mcp-lib.httpRoute` | the Gateway API HTTPRoute while `httpRoute.enabled` |
 | `helm-mcp-lib.serviceMonitor` | the Prometheus Operator ServiceMonitor, from `observability.metrics` |
 | `helm-mcp-lib.musterMCPServer` | muster's MCPServer while `muster.mcpServer.enabled`, from `muster.mcpServer`, `mcp.path` and `oauth.enabled` |
+| `helm-mcp-lib.networkPolicy` | the `networking.k8s.io/v1` NetworkPolicy while `networkPolicy.enabled` |
+| `helm-mcp-lib.ciliumNetworkPolicy` | the `cilium.io/v2` CiliumNetworkPolicy while `ciliumNetworkPolicy.enabled` |
 
 A server chart's templates are one line each:
 
@@ -184,4 +186,65 @@ mcp: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-l
 
 muster:
   mcpServer: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/musterMCPServer.schema.json; skipProperties: true
+```
+
+## NetworkPolicy and CiliumNetworkPolicy
+
+Two blocks, one per API, as in other Giant Swarm charts: `networkPolicy` renders a
+`networking.k8s.io/v1` NetworkPolicy, `ciliumNetworkPolicy` a `cilium.io/v2`
+CiliumNetworkPolicy. Their `ingress` and `egress` items are that API's own rules,
+written as given. Both select the server's pods and admit nothing else.
+
+The library always adds what every pod needs:
+
+- egress to DNS, the `kube-dns`, `coredns` and `k8s-dns-node-cache` pods in
+  `kube-system` on 53 and 1053, through Cilium's DNS proxy in the Cilium policy, so
+  `toFQDNs` rules resolve;
+- in the Cilium policy, ingress from the `host` and `remote-node` entities on the
+  container port named `http`, where the kubelet's probes come from: a server's
+  probes are served on that port. A NetworkPolicy does not select the node.
+
+The default `ingress` admits the platform's callers: muster and agentgateway in the
+release namespace on the container port named `http`, and alloy-metrics in
+`kube-system` on the port named `metrics`. A chart's own list replaces it, and an
+empty list admits no one. `egress` is empty by default: each server lists the
+identity provider, the Kubernetes API, its OTLP collector and anything else it calls.
+
+| Value | Default |
+| --- | --- |
+| `networkPolicy.enabled` | `false` |
+| `networkPolicy.ingress` | the platform's callers, as `NetworkPolicyIngressRule`s |
+| `networkPolicy.egress` | `[]` |
+| `ciliumNetworkPolicy.enabled` | `true`; the cluster must serve `cilium.io/v2` |
+| `ciliumNetworkPolicy.ingress` | the platform's callers, as CiliumNetworkPolicy ingress rules |
+| `ciliumNetworkPolicy.egress` | `[]` |
+
+A Kubernetes API server on the control-plane nodes is reached with `toEntities:
+[kube-apiserver]` in the Cilium policy. Unless Cilium runs with
+`policy-cidr-match-mode: nodes`, an `ipBlock` does not match it.
+
+```yaml
+ciliumNetworkPolicy:
+  egress:
+    - toEntities:
+        - kube-apiserver
+    - toFQDNs:
+        - matchName: dex.example.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+```
+
+[`schemas/networkPolicy.schema.json`](../helm/helm-mcp-lib/schemas/networkPolicy.schema.json)
+and [`schemas/ciliumNetworkPolicy.schema.json`](../helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json)
+describe each key. A NetworkPolicy rule is checked against the Kubernetes schema
+the charts pin (v1.33.1), a CiliumNetworkPolicy rule against the CRD of the oldest
+Cilium the fleet runs (v1.20.2), so a field newer than that is refused until the
+pin moves:
+
+```yaml
+networkPolicy: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/networkPolicy.schema.json; skipProperties: true
+
+ciliumNetworkPolicy: {}  # @schema $ref: https://raw.githubusercontent.com/giantswarm/helm-mcp-lib/<version>/helm/helm-mcp-lib/schemas/ciliumNetworkPolicy.schema.json; skipProperties: true
 ```
