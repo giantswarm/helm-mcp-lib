@@ -9,3 +9,19 @@ global: {}  # @schema type: object; additionalProperties: true
 
 # -- mcp-oauth settings; helm-mcp-lib fills in every key left out.
 oauth: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/oauth.schema.json; skipProperties: true
+
+# -- The Service; helm-mcp-lib fills in every key left out.
+service: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/service.schema.json; skipProperties: true
+
+# -- The ServiceAccount; helm-mcp-lib fills in every key left out.
+serviceAccount: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/serviceAccount.schema.json; skipProperties: true
+
+observability:
+  # -- The metrics endpoint; helm-mcp-lib fills in every key left out.
+  metrics: {}  # @schema $ref: ../../helm/helm-mcp-lib/schemas/metrics.schema.json; skipProperties: true
+
+# -- Replaces the chart's name in object names and labels.
+nameOverride: ""
+
+# -- Replaces the whole object name.
+fullnameOverride: ""

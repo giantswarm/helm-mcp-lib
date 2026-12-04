@@ -1,0 +1,93 @@
+suite: service, names and labels
+templates:
+  - templates/service.yaml
+release:
+  name: r
+  namespace: ns
+chart:
+  version: 1.2.3+abc
+  appVersion: 4.5.6
+tests:
+  - it: renders http and metrics with the library's labels
+    asserts:
+      - equal:
+          path: metadata
+          value:
+            name: r-mcp-server
+            namespace: ns
+            labels:
+              app.kubernetes.io/name: mcp-server
+              app.kubernetes.io/instance: r
+              app.kubernetes.io/version: 4.5.6
+              app.kubernetes.io/managed-by: Helm
+              helm.sh/chart: mcp-server-1.2.3_abc
+              application.giantswarm.io/team: bumblebee
+      - equal:
+          path: spec
+          value:
+            type: ClusterIP
+            ports:
+              - name: http
+                port: 8080
+                targetPort: http
+                protocol: TCP
+              - name: metrics
+                port: 9464
+                targetPort: metrics
+                protocol: TCP
+            selector:
+              app.kubernetes.io/name: mcp-server
+              app.kubernetes.io/instance: r
+  - it: keeps explicit values over the defaults and appends extraPorts
+    set:
+      service:
+        type: LoadBalancer
+        port: 80
+        extraPorts:
+          - name: mcp
+            port: 8081
+            targetPort: mcp
+      observability:
+        metrics:
+          enabled: false
+    asserts:
+      - equal:
+          path: spec.type
+          value: LoadBalancer
+      - equal:
+          path: spec.ports
+          value:
+            - name: http
+              port: 80
+              targetPort: http
+              protocol: TCP
+            - name: mcp
+              port: 8081
+              targetPort: mcp
+  - it: names objects after nameOverride and fullnameOverride
+    set:
+      nameOverride: server
+      fullnameOverride: custom
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: server
+            app.kubernetes.io/instance: r
+  - it: uses the release name alone when it holds the chart name
+    release:
+      name: my-mcp-server
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-mcp-server
+  - it: trims a cut chart version to end alphanumeric
+    chart:
+      version: 0.1.0-dev.a-very-long-branch-name-for-testing.20261204.101500.abcdef
+    asserts:
+      - matchRegex:
+          path: metadata.labels["helm.sh/chart"]
+          pattern: ^[a-z0-9]([-a-z0-9._]{0,61}[a-z0-9])?$

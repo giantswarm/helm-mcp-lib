@@ -1,4 +1,4 @@
 # The library's templates read the consuming chart's values, not these: the
-# defaults of `oauth` are in templates/_oauth.tpl and documented in
-# schemas/oauth.schema.json.
+# defaults of each part are in its template (`helm-mcp-lib.<part>.defaults`)
+# and documented in schemas/<part>.schema.json.
 {}
