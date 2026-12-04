@@ -14,8 +14,9 @@ describes each key and the variable it sets.
 
 ## Files
 
-The projected volume's files are mode `0440`: set the pod's `fsGroup` so a non-root
-server can read them. mcp-oauth warns about secret files that others can read.
+The projected volume's files are mode `0440`. The pod's `fsGroup`, which
+`podSecurityContext` sets to 1000 by default ([docs/pod.md](pod.md)), lets a non-root
+server read them. mcp-oauth warns about secret files that others can read.
 
 | File below `/etc/mcp-oauth` | From | Variable |
 | --- | --- | --- |

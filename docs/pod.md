@@ -38,13 +38,15 @@ The defaults pass the restricted Pod Security Standard:
 
 | Value | Default |
 | --- | --- |
-| `podSecurityContext` | `runAsNonRoot: true`, `seccompProfile.type: RuntimeDefault` |
+| `podSecurityContext` | `fsGroup: 1000`, `runAsNonRoot: true`, `seccompProfile.type: RuntimeDefault` |
 | `securityContext` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `runAsNonRoot: true`, `capabilities.drop: [ALL]`, `seccompProfile.type: RuntimeDefault` |
 
-No user or group ID is set: the image's numeric `USER` applies (65532 in the
-distroless images, 1000 in the managers'), and `runAsNonRoot` refuses an image
-that runs as root. An image whose `USER` is a name needs `runAsUser` and
-`runAsGroup` set to its IDs.
+No user ID is set: the image's numeric `USER` applies (65532 in the distroless
+images, 1000 in the managers'), and `runAsNonRoot` refuses an image that runs as
+root. An image whose `USER` is a name needs `runAsUser` and `runAsGroup` set to
+its IDs. `fsGroup` is added to the server's groups whatever its user, so it reads
+the mounted Secret files, which are 0440; a chart overrides it like any other
+key.
 
 ## Probes
 
