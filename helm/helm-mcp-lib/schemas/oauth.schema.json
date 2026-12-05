@@ -308,18 +308,6 @@
                 }
             }
         },
-        "downstream": {
-            "type": "object",
-            "description": "Calls the server makes downstream with the caller's token.",
-            "additionalProperties": false,
-            "properties": {
-                "enabled": {
-                    "type": "boolean",
-                    "description": "Call the Kubernetes API as the caller: every request presents the caller's token, so the caller's RBAC governs, and the server holds no Kubernetes permissions of its own. The apiserver must trust the issuer and the token's audience. helm-mcp-lib renders nothing for it; the server's chart passes it to the server's own flag.",
-                    "default": false
-                }
-            }
-        },
         "enabled": {
             "type": "boolean",
             "description": "Render the OAuth environment, volume and mount. False renders no OAuth configuration; the application controls whether authentication is enabled.",
