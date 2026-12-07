@@ -20,8 +20,8 @@ server read them. mcp-oauth warns about secret files that others can read.
 
 | File below `/etc/mcp-oauth` | From | Variable |
 | --- | --- | --- |
-| `upstream-client-secret` | `authorizationServer.upstream.client.secretKeyRef` | `OAUTH_DEX_CLIENT_SECRET_FILE`, `OAUTH_GOOGLE_CLIENT_SECRET_FILE` |
-| `upstream-ca.crt` | `authorizationServer.upstream.certificateAuthority.secretKeyRef` | `OAUTH_DEX_CA_FILE` |
+| `openid-provider-client-secret` | `authorizationServer.openIDProvider.client.secretKeyRef` | `OAUTH_DEX_CLIENT_SECRET_FILE`, `OAUTH_GOOGLE_CLIENT_SECRET_FILE` |
+| `openid-provider-ca.crt` | `authorizationServer.openIDProvider.certificateAuthority.secretKeyRef` | `OAUTH_DEX_CA_FILE` |
 | `trusted-issuer-<i>-ca.crt` | `resourceServer.trustedIssuers[i].certificateAuthority` | `caFile` of the issuer in `OAUTH_TRUSTED_ISSUERS` |
 | `initial-access-token` | `authorizationServer.dynamicClientRegistration.initialAccessToken.secretKeyRef` | `OAUTH_INITIAL_ACCESS_TOKEN_FILE` |
 | `valkey-password` | `authorizationServer.storage.valkey.password.secretKeyRef` | `OAUTH_VALKEY_PASSWORD_FILE` |
@@ -34,12 +34,12 @@ Values left empty fall back to the platform's `global` values:
 | Value | Falls back to |
 | --- | --- |
 | `authorizationServer.issuer` | `https://<fullname>.<global.domain>` |
-| `authorizationServer.upstream.type` | `global.identity.type`, else `dex` |
-| `authorizationServer.upstream.issuer` | `global.identity.issuerUrl` (dex), `https://accounts.google.com` (google) |
-| `authorizationServer.upstream.client.id` | `global.identity.clientId` (dex) |
-| `authorizationServer.upstream.client.secretKeyRef` | `global.identity.existingSecret`, key `<type>-client-secret` |
-| `authorizationServer.upstream.certificateAuthority.secretKeyRef` | `global.identity.ca.secretName` and `global.identity.ca.key` (dex) |
-| `resourceServer.trustedIssuers` | none by default; with `requireResourceAccessTokens: false`, the upstream provider as `openIDProvider`, accepting its ID tokens for the client ID and `global.identity.kubernetes.audiences` |
+| `authorizationServer.openIDProvider.type` | `global.identity.type`, else `dex` |
+| `authorizationServer.openIDProvider.issuer` | `global.identity.issuerUrl` (dex), `https://accounts.google.com` (google) |
+| `authorizationServer.openIDProvider.client.id` | `global.identity.clientId` (dex) |
+| `authorizationServer.openIDProvider.client.secretKeyRef` | `global.identity.existingSecret`, key `<type>-client-secret` |
+| `authorizationServer.openIDProvider.certificateAuthority.secretKeyRef` | `global.identity.ca.secretName` and `global.identity.ca.key` (dex) |
+| `resourceServer.trustedIssuers` | none by default; with `requireResourceAccessTokens: false`, `authorizationServer.openIDProvider` as an issuer marked `openIDProvider`, accepting its ID tokens for the client ID and `global.identity.kubernetes.audiences` |
 
 The trusted issuers and their CAs are trust anchors: whoever can change them can get
 tokens accepted. Set them only from the release's own values or from a GitOps-managed
@@ -67,7 +67,7 @@ oauth:
     requireResourceAccessTokens: false
 ```
 
-That compatibility mode accepts tokens issued for the upstream sign-in client and
+That compatibility mode accepts ID tokens the OpenID Provider issued for this server's client and
 the configured Kubernetes audiences. It does not satisfy MCP's requirement that
 bearer access tokens be issued for the MCP server. A new consumer should use the
 default and obtain a token for its resource. A chart migrating existing clients
@@ -82,7 +82,8 @@ Chart keys configure mcp-oauth; they are not OAuth metadata sent on the wire.
 
 | Chart term | Source and meaning |
 | --- | --- |
-| `resourceServer`, `authorizationServer` | RFC 6749 section 1.1 roles; the upstream provider is a separate OpenID Provider |
+| `resourceServer`, `authorizationServer` | RFC 6749 section 1.1 roles |
+| `authorizationServer.openIDProvider`, `issuer` | OpenID Connect Core 1.0 section 1.2: the OpenID Provider people sign in with and its Issuer Identifier; this server is its Relying Party |
 | `resource`, `authorizationServers` | RFC 9728 protected resource metadata fields `resource` and `authorization_servers` |
 | `dynamicClientRegistration`, `initialAccessToken` | RFC 7591 registration and its initial access token |
 | `clientIDMetadataDocuments` | MCP Client ID Metadata Documents; URL client identifiers |
@@ -90,8 +91,8 @@ Chart keys configure mcp-oauth; they are not OAuth metadata sent on the wire.
 | `trustedIssuers`, `jwksURI`, `openIDProvider`, `requireResourceAccessTokens` | mcp-oauth configuration names, not standardized OAuth metadata fields; `openIDProvider` marks an accepted provider ID token for application context |
 | `secretKeyRef`, `configMapKeyRef` | Kubernetes key references in the release namespace |
 
-The supported upstream types are Dex and Google. Google has a fixed issuer;
-`upstream.issuer` cannot select another provider under that type.
+The supported OpenID Provider types are Dex and Google. Google has a fixed issuer;
+`openIDProvider.issuer` cannot select another provider under that type.
 
 ## Checks at render time
 

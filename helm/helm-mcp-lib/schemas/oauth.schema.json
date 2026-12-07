@@ -99,7 +99,7 @@
     "properties": {
         "authorizationServer": {
             "type": "object",
-            "description": "This server's own authorization server: people sign in through the upstream provider and MCP clients get tokens from this server.",
+            "description": "This server's own authorization server: people sign in through its OpenID Provider and MCP clients get tokens from this server.",
             "additionalProperties": false,
             "properties": {
                 "clientIDMetadataDocuments": {
@@ -236,7 +236,7 @@
                         }
                     }
                 },
-                "upstream": {
+                "openIDProvider": {
                     "type": "object",
                     "description": "The OpenID Provider people sign in with.",
                     "additionalProperties": false,
@@ -268,7 +268,7 @@
                         },
                         "client": {
                             "type": "object",
-                            "description": "This server's OAuth client at the provider.",
+                            "description": "This server's OAuth client at the OpenID Provider.",
                             "additionalProperties": false,
                             "properties": {
                                 "id": {
@@ -293,7 +293,7 @@
                         },
                         "issuer": {
                             "type": "string",
-                            "description": "The provider's issuer URL (OAUTH_DEX_ISSUER_URL). Empty uses global.identity.issuerUrl for dex and https://accounts.google.com for google.",
+                            "description": "The OpenID Provider's issuer (OAUTH_DEX_ISSUER_URL). Empty uses global.identity.issuerUrl for dex and https://accounts.google.com for google.",
                             "default": ""
                         },
                         "scopes": {
@@ -346,7 +346,7 @@
                 },
                 "trustedIssuers": {
                     "type": "array",
-                    "description": "Explicit JWT trust anchors (OAUTH_TRUSTED_ISSUERS), set only by installation administrators. With requireResourceAccessTokens true, accepted access-token audiences must name the protected resource. With false and an empty list, derive upstream OpenID Provider ID-token compatibility from its client ID and global.identity.kubernetes.audiences.",
+                    "description": "Explicit JWT trust anchors (OAUTH_TRUSTED_ISSUERS), set only by installation administrators. With requireResourceAccessTokens true, accepted access-token audiences must name the protected resource. With false and an empty list, derive ID-token compatibility for authorizationServer.openIDProvider from its client ID and global.identity.kubernetes.audiences.",
                     "items": {
                         "$ref": "#/$defs/trustedIssuer"
                     },
