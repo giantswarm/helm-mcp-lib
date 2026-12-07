@@ -3,7 +3,7 @@ oauth:
     requireResourceAccessTokens: false
   authorizationServer:
     issuer: https://mcp.example.com/
-    upstream:
+    openIDProvider:
       type: google
       client:
         id: mcp.apps.googleusercontent.com

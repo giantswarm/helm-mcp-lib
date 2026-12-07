@@ -54,7 +54,7 @@ resourceServer:
 authorizationServer:
   enabled: true
   issuer: ""
-  upstream:
+  openIDProvider:
     type: ""
     issuer: ""
     client:
@@ -117,7 +117,7 @@ platform's identity contract, and global.domain.
 {{- $oauth := include "helm-mcp-lib.oauth.values" . | fromJson -}}
 {{- $resourceServer := $oauth.resourceServer -}}
 {{- $authorizationServer := $oauth.authorizationServer -}}
-{{- $upstream := $authorizationServer.upstream -}}
+{{- $openIDProvider := $authorizationServer.openIDProvider -}}
 {{- $global := .Values.global | default dict -}}
 {{- $identity := dig "identity" dict $global -}}
 {{- $directory := include "helm-mcp-lib.oauth.dir" . -}}
@@ -130,32 +130,32 @@ platform's identity contract, and global.domain.
 {{- end -}}
 {{- $issuer = required "oauth.authorizationServer.issuer is required (or set global.domain)" $issuer -}}
 
-{{- $providerType := $upstream.type | default (dig "type" "" $identity) | default "dex" -}}
-{{- $usesUpstream := or $authorizationServer.enabled (and (not $resourceServer.trustedIssuers) (not $resourceServer.requireResourceAccessTokens)) -}}
-{{- if and $usesUpstream (not (has $providerType (list "dex" "google"))) -}}
-{{- fail "oauth.authorizationServer.upstream.type (or global.identity.type) must be dex or google" -}}
+{{- $openIDProviderType := $openIDProvider.type | default (dig "type" "" $identity) | default "dex" -}}
+{{- $usesOpenIDProvider := or $authorizationServer.enabled (and (not $resourceServer.trustedIssuers) (not $resourceServer.requireResourceAccessTokens)) -}}
+{{- if and $usesOpenIDProvider (not (has $openIDProviderType (list "dex" "google"))) -}}
+{{- fail "oauth.authorizationServer.openIDProvider.type (or global.identity.type) must be dex or google" -}}
 {{- end -}}
-{{- $upstreamIssuer := $upstream.issuer -}}
-{{- $clientID := $upstream.client.id -}}
-{{- if eq $providerType "google" -}}
-{{- if and $upstream.issuer (ne $upstream.issuer "https://accounts.google.com") -}}
-{{- fail "oauth.authorizationServer.upstream.issuer must be https://accounts.google.com for google" -}}
+{{- $openIDProviderIssuer := $openIDProvider.issuer -}}
+{{- $clientID := $openIDProvider.client.id -}}
+{{- if eq $openIDProviderType "google" -}}
+{{- if and $openIDProvider.issuer (ne $openIDProvider.issuer "https://accounts.google.com") -}}
+{{- fail "oauth.authorizationServer.openIDProvider.issuer must be https://accounts.google.com for google" -}}
 {{- end -}}
-{{- $upstreamIssuer = $upstreamIssuer | default "https://accounts.google.com" -}}
+{{- $openIDProviderIssuer = $openIDProviderIssuer | default "https://accounts.google.com" -}}
 {{- else -}}
-{{- $upstreamIssuer = $upstreamIssuer | default (dig "issuerUrl" "" $identity) -}}
+{{- $openIDProviderIssuer = $openIDProviderIssuer | default (dig "issuerUrl" "" $identity) -}}
 {{- $clientID = $clientID | default (dig "clientId" "" $identity) -}}
 {{- end -}}
 
 {{- $caFile := "" -}}
-{{- if and (eq $providerType "dex") $usesUpstream -}}
-{{- $ca := $upstream.certificateAuthority.secretKeyRef -}}
+{{- if and (eq $openIDProviderType "dex") $usesOpenIDProvider -}}
+{{- $ca := $openIDProvider.certificateAuthority.secretKeyRef -}}
 {{- if not $ca.name -}}
 {{- $ca = dict "name" (dig "ca" "secretName" "" $identity) "key" (dig "ca" "key" "" $identity | default "ca.crt") -}}
 {{- end -}}
 {{- if $ca.name -}}
-{{- $sources = append $sources (dict "secret" (dict "name" $ca.name "items" (list (dict "key" (required "oauth.authorizationServer.upstream.certificateAuthority.secretKeyRef.key is required with its name" $ca.key) "path" "upstream-ca.crt")))) -}}
-{{- $caFile = printf "%s/upstream-ca.crt" $directory -}}
+{{- $sources = append $sources (dict "secret" (dict "name" $ca.name "items" (list (dict "key" (required "oauth.authorizationServer.openIDProvider.certificateAuthority.secretKeyRef.key is required with its name" $ca.key) "path" "openid-provider-ca.crt")))) -}}
+{{- $caFile = printf "%s/openid-provider-ca.crt" $directory -}}
 {{- end -}}
 {{- end -}}
 
@@ -178,13 +178,13 @@ platform's identity contract, and global.domain.
 {{- range concat (list $clientID) (dig "kubernetes" "audiences" list $identity) -}}
 {{- if and . (not (has . $audiences)) }}{{ $audiences = append $audiences . }}{{ end -}}
 {{- end -}}
-{{- if and $audiences $upstreamIssuer -}}
-{{- $entry := dict "issuer" $upstreamIssuer "audiences" $audiences "openIDProvider" true -}}
-{{- if eq $providerType "dex" -}}
+{{- if and $audiences $openIDProviderIssuer -}}
+{{- $entry := dict "issuer" $openIDProviderIssuer "audiences" $audiences "openIDProvider" true -}}
+{{- if eq $openIDProviderType "dex" -}}
 {{- /* Dex serves its JWKS at <issuer>/keys and signs ID tokens without a typ header. mcp-oauth does not imply the issuer host for private JWKS addresses, so it is listed. */ -}}
-{{- $_ := set $entry "jwksURI" (printf "%s/keys" (trimSuffix "/" $upstreamIssuer)) -}}
+{{- $_ := set $entry "jwksURI" (printf "%s/keys" (trimSuffix "/" $openIDProviderIssuer)) -}}
 {{- $_ = set $entry "acceptedTypHeaders" (list "" "JWT") -}}
-{{- $_ = set $entry "allowPrivateIPJWKSHosts" (list (urlParse $upstreamIssuer).hostname) -}}
+{{- $_ = set $entry "allowPrivateIPJWKSHosts" (list (urlParse $openIDProviderIssuer).hostname) -}}
 {{- with $caFile }}{{ $_ = set $entry "caFile" . }}{{ end -}}
 {{- else -}}
 {{- $_ := set $entry "jwksURI" "https://www.googleapis.com/oauth2/v3/certs" -}}
@@ -213,7 +213,7 @@ platform's identity contract, and global.domain.
 
 {{- if not $authorizationServer.enabled -}}
 {{- if not $issuers -}}
-{{- fail "oauth.authorizationServer.enabled false accepts only trusted issuer tokens: set oauth.resourceServer.trustedIssuers, or the upstream issuer and client ID it is derived from" -}}
+{{- fail "oauth.authorizationServer.enabled false accepts only trusted issuer tokens: set oauth.resourceServer.trustedIssuers, or the OpenID Provider's issuer and client ID it is derived from" -}}
 {{- end -}}
 {{- if not $resourceServer.authorizationServers -}}
 {{- fail "oauth.authorizationServer.enabled false needs oauth.resourceServer.authorizationServers: MCP clients discover the authorization server from the protected resource metadata (RFC 9728), and this server then runs none" -}}
@@ -223,28 +223,28 @@ platform's identity contract, and global.domain.
 {{- if and $authorizationServer.endpoints.clientConfiguration (not $authorizationServer.dynamicClientRegistration.enabled) -}}
 {{- fail "oauth.authorizationServer.endpoints.clientConfiguration requires dynamicClientRegistration.enabled" -}}
 {{- end -}}
-{{- $secret := $upstream.client.secretKeyRef -}}
+{{- $secret := $openIDProvider.client.secretKeyRef -}}
 {{- if not $secret.name -}}
-{{- $secret = dict "name" (dig "existingSecret" "" $identity) "key" (printf "%s-client-secret" $providerType) -}}
+{{- $secret = dict "name" (dig "existingSecret" "" $identity) "key" (printf "%s-client-secret" $openIDProviderType) -}}
 {{- end -}}
-{{- $secretName := required "oauth.authorizationServer.upstream.client.secretKeyRef.name (or global.identity.existingSecret) is required with oauth.authorizationServer.enabled" $secret.name -}}
-{{- $sources = append $sources (dict "secret" (dict "name" $secretName "items" (list (dict "key" (required "oauth.authorizationServer.upstream.client.secretKeyRef.key is required with its name" $secret.key) "path" "upstream-client-secret")))) -}}
-{{- $env = append $env (dict "name" "OAUTH_PROVIDER" "value" $providerType) -}}
-{{- if eq $providerType "google" -}}
-{{- if or $upstream.scopes $upstream.connectorID -}}
-{{- fail "oauth.authorizationServer.upstream.scopes and connectorID apply to dex only" -}}
+{{- $secretName := required "oauth.authorizationServer.openIDProvider.client.secretKeyRef.name (or global.identity.existingSecret) is required with oauth.authorizationServer.enabled" $secret.name -}}
+{{- $sources = append $sources (dict "secret" (dict "name" $secretName "items" (list (dict "key" (required "oauth.authorizationServer.openIDProvider.client.secretKeyRef.key is required with its name" $secret.key) "path" "openid-provider-client-secret")))) -}}
+{{- $env = append $env (dict "name" "OAUTH_PROVIDER" "value" $openIDProviderType) -}}
+{{- if eq $openIDProviderType "google" -}}
+{{- if or $openIDProvider.scopes $openIDProvider.connectorID -}}
+{{- fail "oauth.authorizationServer.openIDProvider.scopes and connectorID apply to dex only" -}}
 {{- end -}}
-{{- $env = append $env (dict "name" "OAUTH_GOOGLE_CLIENT_ID" "value" (required "oauth.authorizationServer.upstream.client.id is required for the google provider" $clientID)) -}}
-{{- $env = append $env (dict "name" "OAUTH_GOOGLE_CLIENT_SECRET_FILE" "value" (printf "%s/upstream-client-secret" $directory)) -}}
+{{- $env = append $env (dict "name" "OAUTH_GOOGLE_CLIENT_ID" "value" (required "oauth.authorizationServer.openIDProvider.client.id is required for the google provider" $clientID)) -}}
+{{- $env = append $env (dict "name" "OAUTH_GOOGLE_CLIENT_SECRET_FILE" "value" (printf "%s/openid-provider-client-secret" $directory)) -}}
 {{- $env = append $env (dict "name" "OAUTH_GOOGLE_REDIRECT_URL" "value" (printf "%s/oauth/callback" (trimSuffix "/" $issuer))) -}}
 {{- else -}}
-{{- $env = append $env (dict "name" "OAUTH_DEX_ISSUER_URL" "value" (required "oauth.authorizationServer.upstream.issuer (or global.identity.issuerUrl) is required for the dex provider" $upstreamIssuer)) -}}
-{{- $env = append $env (dict "name" "OAUTH_DEX_CLIENT_ID" "value" (required "oauth.authorizationServer.upstream.client.id (or global.identity.clientId) is required for the dex provider" $clientID)) -}}
-{{- $env = append $env (dict "name" "OAUTH_DEX_CLIENT_SECRET_FILE" "value" (printf "%s/upstream-client-secret" $directory)) -}}
-{{- with $upstream.scopes -}}
+{{- $env = append $env (dict "name" "OAUTH_DEX_ISSUER_URL" "value" (required "oauth.authorizationServer.openIDProvider.issuer (or global.identity.issuerUrl) is required for the dex provider" $openIDProviderIssuer)) -}}
+{{- $env = append $env (dict "name" "OAUTH_DEX_CLIENT_ID" "value" (required "oauth.authorizationServer.openIDProvider.client.id (or global.identity.clientId) is required for the dex provider" $clientID)) -}}
+{{- $env = append $env (dict "name" "OAUTH_DEX_CLIENT_SECRET_FILE" "value" (printf "%s/openid-provider-client-secret" $directory)) -}}
+{{- with $openIDProvider.scopes -}}
 {{- $env = append $env (dict "name" "OAUTH_DEX_SCOPES" "value" (join "," .)) -}}
 {{- end -}}
-{{- with $upstream.connectorID -}}
+{{- with $openIDProvider.connectorID -}}
 {{- $env = append $env (dict "name" "OAUTH_DEX_CONNECTOR_ID" "value" .) -}}
 {{- end -}}
 {{- with $caFile -}}

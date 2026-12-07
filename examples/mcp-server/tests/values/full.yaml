@@ -16,7 +16,7 @@ oauth:
     requireResourceAccessTokens: true
   authorizationServer:
     issuer: https://mcp.example.com
-    upstream:
+    openIDProvider:
       type: dex
       issuer: https://dex.example.com
       client:
