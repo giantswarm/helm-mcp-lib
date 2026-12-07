@@ -90,10 +90,10 @@ tests:
           path: spec.egress[2].toFQDNs
           value:
             - matchName: dex.example.com
-  - it: checks the rules against Cilium's CRD schema
+  - it: refuses a rule that is not an object
     set:
       ciliumNetworkPolicy:
         egress:
-          - toFQDNs: dex.example.com
+          - dex.example.com
     asserts:
       - failedTemplate: {}
