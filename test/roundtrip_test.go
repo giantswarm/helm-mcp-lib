@@ -22,7 +22,7 @@ import (
 
 	"github.com/giantswarm/mcp-oauth/oauthconfig"
 	"github.com/stretchr/testify/require"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 const chart = "../examples/mcp-server"
