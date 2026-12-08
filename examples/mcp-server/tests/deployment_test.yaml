@@ -26,7 +26,7 @@ tests:
             - name: OAUTH_ISSUER
               value: https://r-mcp-server.example.com
             - name: OAUTH_TRUSTED_ISSUERS
-              value: '[{"acceptedTypHeaders":["","JWT"],"allowPrivateIPJWKSHosts":["dex.example.com"],"audiences":["mcp","kubernetes"],"caFile":"/etc/mcp-oauth/upstream-ca.crt","issuer":"https://dex.example.com","jwksURI":"https://dex.example.com/keys","openIDProvider":true}]'
+              value: '[{"acceptedTypHeaders":["","JWT"],"allowPrivateIPJWKSHosts":["dex.example.com"],"audiences":["mcp","kubernetes"],"caFile":"/etc/mcp-oauth/openid-provider-ca.crt","issuer":"https://dex.example.com","jwksURI":"https://dex.example.com/keys","openIDProvider":true}]'
             - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
               value: "false"
             - name: OAUTH_PROVIDER
@@ -36,9 +36,9 @@ tests:
             - name: OAUTH_DEX_CLIENT_ID
               value: mcp
             - name: OAUTH_DEX_CLIENT_SECRET_FILE
-              value: /etc/mcp-oauth/upstream-client-secret
+              value: /etc/mcp-oauth/openid-provider-client-secret
             - name: OAUTH_DEX_CA_FILE
-              value: /etc/mcp-oauth/upstream-ca.crt
+              value: /etc/mcp-oauth/openid-provider-ca.crt
             - name: OAUTH_ENABLE_DYNAMIC_CLIENT_REGISTRATION
               value: "false"
             - name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
@@ -74,12 +74,12 @@ tests:
                       name: idp-ca
                       items:
                         - key: ca.crt
-                          path: upstream-ca.crt
+                          path: openid-provider-ca.crt
                   - secret:
                       name: idp
                       items:
                         - key: dex-client-secret
-                          path: upstream-client-secret
+                          path: openid-provider-client-secret
             - name: tmp
               emptyDir: {}
 
@@ -121,13 +121,13 @@ tests:
             - name: OAUTH_DEX_CLIENT_ID
               value: mcp
             - name: OAUTH_DEX_CLIENT_SECRET_FILE
-              value: /etc/mcp-oauth/upstream-client-secret
+              value: /etc/mcp-oauth/openid-provider-client-secret
             - name: OAUTH_DEX_SCOPES
               value: openid,profile,email,groups,offline_access
             - name: OAUTH_DEX_CONNECTOR_ID
               value: github
             - name: OAUTH_DEX_CA_FILE
-              value: /etc/mcp-oauth/upstream-ca.crt
+              value: /etc/mcp-oauth/openid-provider-ca.crt
             - name: OAUTH_INITIAL_ACCESS_TOKEN_FILE
               value: /etc/mcp-oauth/initial-access-token
             - name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
@@ -165,7 +165,7 @@ tests:
                 name: dex-ca
                 items:
                   - key: bundle.pem
-                    path: upstream-ca.crt
+                    path: openid-provider-ca.crt
             - configMap:
                 name: issuer-ca
                 items:
@@ -175,7 +175,7 @@ tests:
                 name: dex-client
                 items:
                   - key: secret
-                    path: upstream-client-secret
+                    path: openid-provider-client-secret
             - secret:
                 name: registration
                 items:
@@ -192,7 +192,7 @@ tests:
                   - key: key
                     path: encryption-key
 
-  - it: google as the upstream provider
+  - it: google as the OpenID Provider
     values:
       - values/google.yaml
     asserts:
@@ -222,7 +222,7 @@ tests:
             - name: OAUTH_GOOGLE_CLIENT_ID
               value: mcp.apps.googleusercontent.com
             - name: OAUTH_GOOGLE_CLIENT_SECRET_FILE
-              value: /etc/mcp-oauth/upstream-client-secret
+              value: /etc/mcp-oauth/openid-provider-client-secret
             - name: OAUTH_GOOGLE_REDIRECT_URL
               value: https://mcp.example.com/oauth/callback
             - name: OAUTH_ENABLE_DYNAMIC_CLIENT_REGISTRATION
@@ -340,13 +340,13 @@ tests:
     set:
       oauth.authorizationServer:
         issuer: https://mcp.example.com
-        upstream:
+        openIDProvider:
           issuer: https://dex.example.com
           client:
             id: mcp
     asserts:
       - failedTemplate:
-          errorMessage: oauth.authorizationServer.upstream.client.secretKeyRef.name (or global.identity.existingSecret) is required with oauth.authorizationServer.enabled
+          errorMessage: oauth.authorizationServer.openIDProvider.client.secretKeyRef.name (or global.identity.existingSecret) is required with oauth.authorizationServer.enabled
 
   - it: requires an encryption key with Valkey
     values:
@@ -379,7 +379,7 @@ tests:
     set:
       oauth.authorizationServer:
         issuer: https://mcp.example.com
-        upstream:
+        openIDProvider:
           type: google
           connectorID: github
           client:
@@ -388,7 +388,7 @@ tests:
               name: google
     asserts:
       - failedTemplate:
-          errorMessage: oauth.authorizationServer.upstream.scopes and connectorID apply to dex only
+          errorMessage: oauth.authorizationServer.openIDProvider.scopes and connectorID apply to dex only
 
   - it: renders the defaults without an oauth key
     set:
@@ -478,12 +478,12 @@ tests:
     values:
       - values/platform.yaml
     set:
-      oauth.authorizationServer.upstream.client.secretKeyRef:
+      oauth.authorizationServer.openIDProvider.client.secretKeyRef:
         name: client
         key: ""
     asserts:
       - failedTemplate:
-          errorMessage: oauth.authorizationServer.upstream.client.secretKeyRef.key is required with its name
+          errorMessage: oauth.authorizationServer.openIDProvider.client.secretKeyRef.key is required with its name
 
   - it: accepts explicit registration opt-in
     values:
@@ -504,16 +504,16 @@ tests:
       global.identity.type: unsupported
     asserts:
       - failedTemplate:
-          errorMessage: oauth.authorizationServer.upstream.type (or global.identity.type) must be dex or google
+          errorMessage: oauth.authorizationServer.openIDProvider.type (or global.identity.type) must be dex or google
 
   - it: refuses a custom issuer for Google
     values:
       - values/google.yaml
     set:
-      oauth.authorizationServer.upstream.issuer: https://another.example.com
+      oauth.authorizationServer.openIDProvider.issuer: https://another.example.com
     asserts:
       - failedTemplate:
-          errorMessage: oauth.authorizationServer.upstream.issuer must be https://accounts.google.com for google
+          errorMessage: oauth.authorizationServer.openIDProvider.issuer must be https://accounts.google.com for google
 
   - it: requires registration for the client configuration endpoint
     values:
@@ -524,7 +524,7 @@ tests:
       - failedTemplate:
           errorMessage: oauth.authorizationServer.endpoints.clientConfiguration requires dynamicClientRegistration.enabled
 
-  - it: ignores upstream secrets for a resource server with explicit trust
+  - it: ignores OpenID Provider secrets for a resource server with explicit trust
     values:
       - values/platform.yaml
       - values/resource-server.yaml
@@ -532,3 +532,11 @@ tests:
       - lengthEqual:
           path: spec.template.spec.volumes[0].projected.sources
           count: 1
+
+  - it: refuses the authorizationServer.upstream key, renamed to openIDProvider
+    values:
+      - values/platform.yaml
+    set:
+      oauth.authorizationServer.upstream.issuer: https://dex.example.com
+    asserts:
+      - failedTemplate: {}
