@@ -287,7 +287,7 @@ platform's identity contract, and global.domain.
 {{- end -}}
 {{- end -}}
 
-{{- /* With the authorization server on or off: mcp-oauth also derives the requestState sealing key of URL mode elicitation from it. */ -}}
+{{- /* Rendered for a resource server too: mcp-oauth derives the requestState sealing key from it. */ -}}
 {{- with $oauth.encryptionKey.secretKeyRef -}}
 {{- if .name -}}
 {{- $sources = append $sources (dict "secret" (dict "name" .name "items" (list (dict "key" (required "oauth.encryptionKey.secretKeyRef.key is required with its name" .key) "path" "encryption-key")))) -}}

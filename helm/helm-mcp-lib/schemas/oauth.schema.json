@@ -295,7 +295,7 @@
         },
         "encryptionKey": {
             "type": "object",
-            "description": "This server's own 32-byte key, base64 or hex. It encrypts stored tokens and derives the key that seals the requestState of URL mode elicitation. Give each server its own key.",
+            "description": "This server's own 32-byte key, base64 or hex (OAUTH_ENCRYPTION_KEY). mcp-oauth encrypts stored tokens with it and derives its other keys from it, among them the key that seals the requestState of URL mode elicitation and the access token signing key. Give each server its own key; changing it invalidates what it sealed or signed.",
             "additionalProperties": false,
             "properties": {
                 "secretKeyRef": {
