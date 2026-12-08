@@ -3996,21 +3996,6 @@
                                     ],
                                     "default": "memory"
                                 },
-                                "encryptionKey": {
-                                    "type": "object",
-                                    "description": "The 32-byte AES-GCM key, base64 or hex, stored tokens are encrypted with.",
-                                    "additionalProperties": false,
-                                    "properties": {
-                                        "secretKeyRef": {
-                                            "$ref": "#/$defs/oauth.schema.json/$defs/keyRef",
-                                            "description": "Secret key with the key (OAUTH_ENCRYPTION_KEY_FILE); required with type valkey.",
-                                            "default": {
-                                                "key": "encryption-key",
-                                                "name": ""
-                                            }
-                                        }
-                                    }
-                                },
                                 "valkey": {
                                     "type": "object",
                                     "description": "The Valkey server, with type valkey.",
@@ -4051,6 +4036,21 @@
                     "type": "boolean",
                     "description": "Render the OAuth environment, volume and mount. False renders no OAuth configuration; the application controls whether authentication is enabled.",
                     "default": true
+                },
+                "encryptionKey": {
+                    "type": "object",
+                    "description": "This server's own 32-byte key, base64 or hex. It encrypts stored tokens and derives the key that seals the requestState of URL mode elicitation. Give each server its own key.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "secretKeyRef": {
+                            "$ref": "#/$defs/oauth.schema.json/$defs/keyRef",
+                            "description": "Secret key with the key (OAUTH_ENCRYPTION_KEY_FILE); required with storage type valkey and for URL mode elicitation.",
+                            "default": {
+                                "key": "encryption-key",
+                                "name": ""
+                            }
+                        }
+                    }
                 },
                 "resourceServer": {
                     "type": "object",
