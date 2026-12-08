@@ -25,7 +25,7 @@ server read them. mcp-oauth warns about secret files that others can read.
 | `trusted-issuer-<i>-ca.crt` | `resourceServer.trustedIssuers[i].certificateAuthority` | `caFile` of the issuer in `OAUTH_TRUSTED_ISSUERS` |
 | `initial-access-token` | `authorizationServer.dynamicClientRegistration.initialAccessToken.secretKeyRef` | `OAUTH_INITIAL_ACCESS_TOKEN_FILE` |
 | `valkey-password` | `authorizationServer.storage.valkey.password.secretKeyRef` | `OAUTH_VALKEY_PASSWORD_FILE` |
-| `encryption-key` | `authorizationServer.storage.encryptionKey.secretKeyRef` | `OAUTH_ENCRYPTION_KEY_FILE` |
+| `encryption-key` | `encryptionKey.secretKeyRef` | `OAUTH_ENCRYPTION_KEY_FILE` |
 
 ## Platform defaults
 

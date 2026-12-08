@@ -187,21 +187,6 @@
                             ],
                             "default": "memory"
                         },
-                        "encryptionKey": {
-                            "type": "object",
-                            "description": "The 32-byte AES-GCM key, base64 or hex, stored tokens are encrypted with.",
-                            "additionalProperties": false,
-                            "properties": {
-                                "secretKeyRef": {
-                                    "$ref": "#/$defs/keyRef",
-                                    "description": "Secret key with the key (OAUTH_ENCRYPTION_KEY_FILE); required with type valkey.",
-                                    "default": {
-                                        "key": "encryption-key",
-                                        "name": ""
-                                    }
-                                }
-                            }
-                        },
                         "valkey": {
                             "type": "object",
                             "description": "The Valkey server, with type valkey.",
@@ -304,6 +289,21 @@
                             },
                             "default": []
                         }
+                    }
+                }
+            }
+        },
+        "encryptionKey": {
+            "type": "object",
+            "description": "This server's own 32-byte key, base64 or hex (OAUTH_ENCRYPTION_KEY). mcp-oauth encrypts stored tokens with it and derives its other keys from it, among them the key that seals the requestState of URL mode elicitation and the access token signing key. Give each server its own key; changing it invalidates what it sealed or signed.",
+            "additionalProperties": false,
+            "properties": {
+                "secretKeyRef": {
+                    "$ref": "#/$defs/keyRef",
+                    "description": "Secret key with the key (OAUTH_ENCRYPTION_KEY_FILE); required with storage type valkey and for URL mode elicitation.",
+                    "default": {
+                        "key": "encryption-key",
+                        "name": ""
                     }
                 }
             }

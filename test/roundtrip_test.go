@@ -191,6 +191,21 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		require.Equal(t, []string{"https://mcp.example.com"}, settings.TrustedIssuers[0].AllowedAudiences)
 		require.NotNil(t, settings.TrustedIssuers[0].RootCAs)
 		require.Equal(t, []string{"https://issuer.example.com"}, settings.Server.ResourceMetadataByPath["/"].AuthorizationServers)
+
+		sealer, err := oauthconfig.NewRequestStateSealerFromEnv()
+		require.NoError(t, err)
+		require.Nil(t, sealer, "no key, no URL mode elicitation")
+	})
+
+	t.Run("resource server with an encryption key seals requestState", func(t *testing.T) {
+		setEnv(t, render(t, helm, "resource-server.yaml", "--set", "oauth.encryptionKey.secretKeyRef.name=storage-key", "--set", "oauth.encryptionKey.secretKeyRef.key=key"), cluster)
+		settings, err := oauthconfig.SettingsFromEnv()
+		require.NoError(t, err)
+		require.True(t, settings.Server.DisableAuthorizationServer)
+
+		sealer, err := oauthconfig.NewRequestStateSealerFromEnv()
+		require.NoError(t, err)
+		require.NotNil(t, sealer)
 	})
 }
 

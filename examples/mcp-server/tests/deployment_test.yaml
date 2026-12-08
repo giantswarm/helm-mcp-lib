@@ -352,10 +352,10 @@ tests:
     values:
       - values/full.yaml
     set:
-      oauth.authorizationServer.storage.encryptionKey.secretKeyRef.name: ""
+      oauth.encryptionKey.secretKeyRef.name: ""
     asserts:
       - failedTemplate:
-          errorMessage: "oauth.authorizationServer.storage.encryptionKey.secretKeyRef.name is required with storage type valkey: mcp-oauth stores tokens in Valkey only encrypted"
+          errorMessage: "oauth.encryptionKey.secretKeyRef.name is required with storage type valkey: mcp-oauth stores tokens in Valkey only encrypted"
 
   - it: requires a Valkey address
     values:
@@ -365,6 +365,26 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: oauth.authorizationServer.storage.valkey.address is required with storage type valkey
+
+  - it: a resource server mounts its encryption key for URL mode elicitation
+    values:
+      - values/resource-server.yaml
+    set:
+      oauth.encryptionKey.secretKeyRef.name: server-key
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_ENCRYPTION_KEY_FILE
+            value: /etc/mcp-oauth/encryption-key
+      - contains:
+          path: spec.template.spec.volumes[0].projected.sources
+          content:
+            secret:
+              name: server-key
+              items:
+                - key: encryption-key
+                  path: encryption-key
 
   - it: a resource server needs advertised authorization servers
     values:
@@ -442,13 +462,11 @@ tests:
     values:
       - values/platform.yaml
     set:
+      oauth.encryptionKey.secretKeyRef.name: storage-key
       oauth.authorizationServer.storage:
         type: valkey
         valkey:
           address: valkey:6379
-        encryptionKey:
-          secretKeyRef:
-            name: storage-key
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env

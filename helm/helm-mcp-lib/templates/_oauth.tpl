@@ -45,6 +45,10 @@ values as its `default`s.
 */}}
 {{- define "helm-mcp-lib.oauth.defaults" -}}
 enabled: true
+encryptionKey:
+  secretKeyRef:
+    name: ""
+    key: encryption-key
 resourceServer:
   resource: ""
   additionalResources: []
@@ -89,10 +93,6 @@ authorizationServer:
         secretKeyRef:
           name: ""
           key: password
-    encryptionKey:
-      secretKeyRef:
-        name: ""
-        key: encryption-key
 {{- end -}}
 
 {{/*
@@ -283,13 +283,15 @@ platform's identity contract, and global.domain.
 {{- $env = append $env (dict "name" "OAUTH_VALKEY_PASSWORD_FILE" "value" (printf "%s/valkey-password" $directory)) -}}
 {{- end -}}
 {{- end -}}
-{{- $_ := required "oauth.authorizationServer.storage.encryptionKey.secretKeyRef.name is required with storage type valkey: mcp-oauth stores tokens in Valkey only encrypted" $storage.encryptionKey.secretKeyRef.name -}}
+{{- $_ := required "oauth.encryptionKey.secretKeyRef.name is required with storage type valkey: mcp-oauth stores tokens in Valkey only encrypted" $oauth.encryptionKey.secretKeyRef.name -}}
 {{- end -}}
-{{- with $storage.encryptionKey.secretKeyRef -}}
+{{- end -}}
+
+{{- /* Rendered for a resource server too: mcp-oauth derives the requestState sealing key from it. */ -}}
+{{- with $oauth.encryptionKey.secretKeyRef -}}
 {{- if .name -}}
-{{- $sources = append $sources (dict "secret" (dict "name" .name "items" (list (dict "key" (required "oauth.authorizationServer.storage.encryptionKey.secretKeyRef.key is required with its name" .key) "path" "encryption-key")))) -}}
+{{- $sources = append $sources (dict "secret" (dict "name" .name "items" (list (dict "key" (required "oauth.encryptionKey.secretKeyRef.key is required with its name" .key) "path" "encryption-key")))) -}}
 {{- $env = append $env (dict "name" "OAUTH_ENCRYPTION_KEY_FILE" "value" (printf "%s/encryption-key" $directory)) -}}
-{{- end -}}
 {{- end -}}
 {{- end -}}
 

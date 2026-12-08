@@ -1,4 +1,8 @@
 oauth:
+  encryptionKey:
+    secretKeyRef:
+      name: storage-key
+      key: key
   resourceServer:
     resource: https://mcp.example.com/mcp
     additionalResources:
@@ -49,7 +53,3 @@ oauth:
         password:
           secretKeyRef:
             name: valkey
-      encryptionKey:
-        secretKeyRef:
-          name: storage-key
-          key: key
