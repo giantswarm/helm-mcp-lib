@@ -5,8 +5,9 @@
 | `helm-mcp-lib.oauth.env` | the container's `OAUTH_*` env entries |
 | `helm-mcp-lib.oauth.volumeMounts` | the `oauth` volume, read-only at `/etc/mcp-oauth` |
 | `helm-mcp-lib.oauth.volumes` | the `oauth` projected volume with every Secret and ConfigMap key the env names |
+| `helm-mcp-lib.oauth.encryptionKeySecret` | the Secret with the server's generated encryption key |
 
-All three take the root context and render nothing with `oauth.enabled` false. The
+All four take the root context and render nothing with `oauth.enabled` false. The
 volume and its mount are left out when no file is needed.
 
 [`schemas/oauth.schema.json`](../helm/helm-mcp-lib/schemas/oauth.schema.json)
@@ -26,6 +27,31 @@ server read them. mcp-oauth warns about secret files that others can read.
 | `initial-access-token` | `authorizationServer.dynamicClientRegistration.initialAccessToken.secretKeyRef` | `OAUTH_INITIAL_ACCESS_TOKEN_FILE` |
 | `valkey-password` | `authorizationServer.storage.valkey.password.secretKeyRef` | `OAUTH_VALKEY_PASSWORD_FILE` |
 | `encryption-key` | `encryptionKey.secretKeyRef` | `OAUTH_ENCRYPTION_KEY_FILE` |
+
+## Encryption key
+
+Every server has its own encryption key (`OAUTH_ENCRYPTION_KEY_FILE`). mcp-oauth
+encrypts stored tokens with it and derives its other keys from it, among them the
+key that seals the MCP `requestState` of URL mode elicitation. Do not share one key
+between servers.
+
+With `encryptionKey.secretKeyRef.name` empty, the chart generates the key: 32
+random bytes in the Secret `<fullname>-oauth-encryption-key`, entry
+`encryption-key`, which a chart renders with `helm-mcp-lib.oauth.encryptionKeySecret`.
+
+- The key is read from the live Secret on every upgrade and never replaced. A
+  Secret of that name another release holds, or this release's Secret without
+  the entry, fails the render.
+- The Secret is kept on uninstall (`helm.sh/resource-policy: keep`): a new key
+  drops every stored token and `requestState` the old one sealed.
+- The pod carries `checksum/oauth-encryption-key`, so every replica restarts on a
+  new key together.
+- The key is resolved only when the render reaches the cluster: Helm install and
+  upgrade, Flux helm-controller, `--dry-run=server`. An offline render
+  (`helm template`, `--dry-run=client`) contains no Secret and no checksum, so it
+  never carries a key that would replace the live one. Where manifests are rendered
+  offline and applied, set `encryptionKey.secretKeyRef` to a Secret managed outside
+  the chart.
 
 ## Platform defaults
 

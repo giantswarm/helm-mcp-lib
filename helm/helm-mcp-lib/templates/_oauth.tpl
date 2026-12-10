@@ -283,17 +283,87 @@ platform's identity contract, and global.domain.
 {{- $env = append $env (dict "name" "OAUTH_VALKEY_PASSWORD_FILE" "value" (printf "%s/valkey-password" $directory)) -}}
 {{- end -}}
 {{- end -}}
-{{- $_ := required "oauth.encryptionKey.secretKeyRef.name is required with storage type valkey: mcp-oauth stores tokens in Valkey only encrypted" $oauth.encryptionKey.secretKeyRef.name -}}
 {{- end -}}
 {{- end -}}
 
 {{- /* Rendered for a resource server too: mcp-oauth derives the requestState sealing key from it. */ -}}
-{{- with $oauth.encryptionKey.secretKeyRef -}}
-{{- if .name -}}
-{{- $sources = append $sources (dict "secret" (dict "name" .name "items" (list (dict "key" (required "oauth.encryptionKey.secretKeyRef.key is required with its name" .key) "path" "encryption-key")))) -}}
+{{- $encryptionKey := include "helm-mcp-lib.oauth.encryptionKeyRef" . | fromJson -}}
+{{- $sources = append $sources (dict "secret" (dict "name" $encryptionKey.name "items" (list (dict "key" $encryptionKey.key "path" "encryption-key")))) -}}
 {{- $env = append $env (dict "name" "OAUTH_ENCRYPTION_KEY_FILE" "value" (printf "%s/encryption-key" $directory)) -}}
+
+{{- toJson (dict "env" $env "sources" $sources) -}}
+{{- end -}}
+
+{{/*
+The Secret and entry the server reads its encryption key from, as JSON {name,
+key}: oauth.encryptionKey.secretKeyRef, else the Secret
+helm-mcp-lib.oauth.encryptionKeySecret generates, <fullname>-oauth-encryption-key.
+*/}}
+{{- define "helm-mcp-lib.oauth.encryptionKeyRef" -}}
+{{- $ref := (include "helm-mcp-lib.oauth.values" . | fromJson).encryptionKey.secretKeyRef -}}
+{{- if $ref.name -}}
+{{- toJson (dict "name" $ref.name "key" (required "oauth.encryptionKey.secretKeyRef.key is required with its name" $ref.key) "generated" false) -}}
+{{- else -}}
+{{- toJson (dict "name" (printf "%s-oauth-encryption-key" (include "helm-mcp-lib.fullname" .)) "key" "encryption-key" "generated" true) -}}
 {{- end -}}
 {{- end -}}
 
-{{- toJson (dict "env" $env "sources" $sources) -}}
+{{/*
+The generated encryption key, as JSON {name, key, data, checksum}; {} with
+oauth.enabled false or oauth.encryptionKey.secretKeyRef set. data is the live
+Secret's entry, else 32 new random bytes, and is resolved only when the render
+reaches the cluster (Helm install and upgrade, helm-controller,
+--dry-run=server): an offline render (helm template, --dry-run=client) has no
+data, so it never carries a key that would replace the live one. One render
+resolves it once, so the Secret and the pod's checksum agree.
+*/}}
+{{- define "helm-mcp-lib.oauth.encryptionKey" -}}
+{{- if not (hasKey .Values "__helmMcpLibOAuthEncryptionKey") -}}
+{{- $out := dict -}}
+{{- $ref := include "helm-mcp-lib.oauth.encryptionKeyRef" . | fromJson -}}
+{{- if and (include "helm-mcp-lib.oauth.values" . | fromJson).enabled $ref.generated -}}
+{{- $out = dict "name" $ref.name "key" $ref.key "data" "" "checksum" "" -}}
+{{- if lookup "v1" "Namespace" "" "kube-system" -}}
+{{- with lookup "v1" "Secret" .Release.Namespace $ref.name -}}
+{{- $owner := dig "metadata" "annotations" "meta.helm.sh/release-name" "" . -}}
+{{- $ownerNamespace := dig "metadata" "annotations" "meta.helm.sh/release-namespace" "" . -}}
+{{- if or (ne $owner $.Release.Name) (ne $ownerNamespace $.Release.Namespace) -}}
+{{- fail (printf "Secret %s/%s exists and is not this release's: the chart never replaces a key it does not own; set oauth.encryptionKey.secretKeyRef.name to use it" $.Release.Namespace $ref.name) -}}
+{{- end -}}
+{{- $_ := set $out "data" (required (printf "Secret %s/%s has no entry %s: restore the key, or delete the Secret for a new one, which drops every token and requestState it sealed" $.Release.Namespace $ref.name $ref.key) (get (.data | default dict) $ref.key)) -}}
+{{- else -}}
+{{- $_ := set $out "data" (randBytes 32 | b64enc) -}}
+{{- end -}}
+{{- $_ := set $out "checksum" ($out.data | sha256sum) -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set .Values "__helmMcpLibOAuthEncryptionKey" $out -}}
+{{- end -}}
+{{- get .Values "__helmMcpLibOAuthEncryptionKey" | toJson -}}
+{{- end -}}
+
+{{/*
+The Secret holding the server's generated encryption key, when the server
+generates one (helm-mcp-lib.oauth.encryptionKey has data). Kept on uninstall
+and when an upgrade stops rendering it: a new key drops every token and
+requestState the old one sealed. Call with the root context:
+
+  {{ include "helm-mcp-lib.oauth.encryptionKeySecret" . }}
+*/}}
+{{- define "helm-mcp-lib.oauth.encryptionKeySecret" -}}
+{{- $key := include "helm-mcp-lib.oauth.encryptionKey" . | fromJson -}}
+{{- if $key.data -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $key.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "helm-mcp-lib.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  {{ $key.key }}: {{ $key.data | quote }}
+{{- end -}}
 {{- end -}}
