@@ -58,7 +58,11 @@ the dict helm-mcp-lib.deployment takes.
 {{- $add = omit . "ctx" -}}
 {{- end -}}
 {{- $value := include "helm-mcp-lib.workload.values" $root | fromJson -}}
-{{- $annotations := mergeOverwrite (dict) ($add.podAnnotations | default dict) $value.podAnnotations -}}
+{{- $annotations := dict -}}
+{{- with (include "helm-mcp-lib.oauth.encryptionKey" $root | fromJson).checksum -}}
+{{- $_ := set $annotations "checksum/oauth-encryption-key" . -}}
+{{- end -}}
+{{- $annotations = mergeOverwrite $annotations ($add.podAnnotations | default dict) $value.podAnnotations -}}
 metadata:
   {{- with $annotations }}
   annotations:

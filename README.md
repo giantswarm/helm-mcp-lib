@@ -47,6 +47,15 @@ Render the Deployment with the root context:
 or call its parts, such as `helm-mcp-lib.oauth.env`, in a Deployment of the chart's
 own ([docs/workload.md](docs/workload.md)).
 
+With OAuth on, the server reads its own encryption key, which the chart generates
+unless `oauth.encryptionKey.secretKeyRef` names a Secret
+([docs/oauth.md](docs/oauth.md#encryption-key)):
+
+```yaml
+# templates/oauth-encryption-key.yaml
+{{ include "helm-mcp-lib.oauth.encryptionKeySecret" . }}
+```
+
 [`examples/mcp-server`](examples/mcp-server) is a rendering fixture with a placeholder
 image under `example.invalid`; select a released server image before deployment.
 [docs/oauth.md](docs/oauth.md) lists what the templates render.

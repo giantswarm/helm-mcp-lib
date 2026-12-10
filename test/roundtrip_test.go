@@ -87,6 +87,8 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		"secret/registration": {"token": "initial-access-token"},
 		"secret/valkey":       {"password": "valkey-password"},
 		"secret/storage-key":  {"key": encryptionKey},
+		// The Secret the chart generates; an offline render leaves it out.
+		"secret/r-mcp-server-oauth-encryption-key": {"encryption-key": encryptionKey},
 		"secret/google":       {"client-secret": "google-secret"},
 		"secret/issuer-ca":    {"ca.crt": ca},
 		"configmap/issuer-ca": {"ca.crt": ca},
@@ -110,7 +112,7 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		require.NotNil(t, settings.TrustedIssuers[0].RootCAs)
 		require.True(t, settings.Server.EnableClientIDMetadataDocuments)
 		require.Nil(t, settings.Valkey)
-		require.Nil(t, settings.Encryptor)
+		require.NotNil(t, settings.Encryptor)
 	})
 
 	t.Run("every authorization server setting", func(t *testing.T) {
@@ -194,7 +196,7 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 
 		sealer, err := oauthconfig.NewRequestStateSealerFromEnv()
 		require.NoError(t, err)
-		require.Nil(t, sealer, "no key, no URL mode elicitation")
+		require.NotNil(t, sealer, "the generated key seals requestState")
 	})
 
 	t.Run("resource server with an encryption key seals requestState", func(t *testing.T) {

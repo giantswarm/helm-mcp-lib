@@ -45,6 +45,8 @@ tests:
               value: "true"
             - name: OAUTH_STORAGE_BACKEND
               value: memory
+            - name: OAUTH_ENCRYPTION_KEY_FILE
+              value: /etc/mcp-oauth/encryption-key
             - name: OTEL_METRICS_EXPORTER
               value: prometheus
             - name: OTEL_EXPORTER_PROMETHEUS_HOST
@@ -80,6 +82,11 @@ tests:
                       items:
                         - key: dex-client-secret
                           path: openid-provider-client-secret
+                  - secret:
+                      name: r-mcp-server-oauth-encryption-key
+                      items:
+                        - key: encryption-key
+                          path: encryption-key
             - name: tmp
               emptyDir: {}
 
@@ -231,6 +238,8 @@ tests:
               value: "true"
             - name: OAUTH_STORAGE_BACKEND
               value: memory
+            - name: OAUTH_ENCRYPTION_KEY_FILE
+              value: /etc/mcp-oauth/encryption-key
             - name: OTEL_METRICS_EXPORTER
               value: prometheus
             - name: OTEL_EXPORTER_PROMETHEUS_HOST
@@ -271,6 +280,8 @@ tests:
               value: "true"
             - name: OAUTH_ENABLE_AUTHORIZATION_SERVER
               value: "false"
+            - name: OAUTH_ENCRYPTION_KEY_FILE
+              value: /etc/mcp-oauth/encryption-key
             - name: OTEL_METRICS_EXPORTER
               value: prometheus
             - name: OTEL_EXPORTER_PROMETHEUS_HOST
@@ -289,6 +300,11 @@ tests:
                 items:
                   - key: ca.crt
                     path: trusted-issuer-0-ca.crt
+            - secret:
+                name: r-mcp-server-oauth-encryption-key
+                items:
+                  - key: encryption-key
+                    path: encryption-key
 
   - it: renders nothing with oauth off
     set:
@@ -348,14 +364,25 @@ tests:
       - failedTemplate:
           errorMessage: oauth.authorizationServer.openIDProvider.client.secretKeyRef.name (or global.identity.existingSecret) is required with oauth.authorizationServer.enabled
 
-  - it: requires an encryption key with Valkey
+  - it: mounts the generated encryption key without a Secret of the installation's
     values:
       - values/full.yaml
     set:
       oauth.encryptionKey.secretKeyRef.name: ""
     asserts:
-      - failedTemplate:
-          errorMessage: "oauth.encryptionKey.secretKeyRef.name is required with storage type valkey: mcp-oauth stores tokens in Valkey only encrypted"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_ENCRYPTION_KEY_FILE
+            value: /etc/mcp-oauth/encryption-key
+      - contains:
+          path: spec.template.spec.volumes[0].projected.sources
+          content:
+            secret:
+              name: r-mcp-server-oauth-encryption-key
+              items:
+                - key: encryption-key
+                  path: encryption-key
 
   - it: requires a Valkey address
     values:
@@ -549,7 +576,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.template.spec.volumes[0].projected.sources
-          count: 1
+          count: 2
 
   - it: refuses the authorizationServer.upstream key, renamed to openIDProvider
     values:

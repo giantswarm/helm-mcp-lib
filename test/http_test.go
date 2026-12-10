@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"io"
@@ -42,7 +43,12 @@ func TestRenderedResourceServerProtectsMCPRequests(t *testing.T) {
 	values := filepath.Join(t.TempDir(), "values.yaml")
 	require.NoError(t, os.WriteFile(values, []byte("oauth:\n  resourceServer:\n    resource: https://mcp.example.com/mcp\n    trustedIssuers:\n      - issuer: https://issuer.example.com\n        jwksURI: "+jwksServer.URL+"\n        audiences: [https://mcp.example.com/mcp]\n        certificateAuthority:\n          configMapKeyRef:\n            name: issuer-ca\n            key: ca.crt\n"), 0o600))
 	run(t, "helm", "dependency", "update", chart, "--skip-refresh")
-	setEnv(t, render(t, "helm", "resource-server.yaml", "-f", values), objects{"configmap/issuer-ca": {"ca.crt": string(ca)}})
+	encryptionKey := make([]byte, 32)
+	_, _ = rand.Read(encryptionKey)
+	setEnv(t, render(t, "helm", "resource-server.yaml", "-f", values), objects{
+		"configmap/issuer-ca":                      {"ca.crt": string(ca)},
+		"secret/r-mcp-server-oauth-encryption-key": {"encryption-key": base64.StdEncoding.EncodeToString(encryptionKey)},
+	})
 	settings, err := oauthconfig.SettingsFromEnv()
 	require.NoError(t, err)
 	require.True(t, settings.Server.RequireResourceAccessTokens)

@@ -4044,7 +4044,7 @@
                     "properties": {
                         "secretKeyRef": {
                             "$ref": "#/$defs/oauth.schema.json/$defs/keyRef",
-                            "description": "Secret key with the key (OAUTH_ENCRYPTION_KEY_FILE); required with storage type valkey and for URL mode elicitation.",
+                            "description": "Secret key with the key (OAUTH_ENCRYPTION_KEY_FILE). Left empty, the chart generates the key in the Secret <fullname>-oauth-encryption-key, entry encryption-key (helm-mcp-lib.oauth.encryptionKeySecret).",
                             "default": {
                                 "key": "encryption-key",
                                 "name": ""
