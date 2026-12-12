@@ -6,7 +6,7 @@ require (
 	github.com/giantswarm/mcp-oauth v1.34.0
 	github.com/giantswarm/mcp-toolkit/telemetry v0.3.0
 	github.com/go-jose/go-jose/v4 v4.1.9
-	github.com/mark3labs/mcp-go v1.8.0
+	github.com/mark3labs/mcp-go v1.9.0
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/proto/otlp v1.12.0
