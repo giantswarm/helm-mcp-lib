@@ -171,3 +171,22 @@ tests:
     asserts:
       - notExists:
           path: spec.auth
+  - it: refuses an approval rule the CRD does not allow
+    set:
+      muster:
+        mcpServer:
+          enabled: true
+          approval:
+            rule: Deny
+    asserts:
+      - failedTemplate: {}
+  - it: refuses a tool's approval the CRD does not allow
+    set:
+      muster:
+        mcpServer:
+          enabled: true
+          approval:
+            tools:
+              list_things: Deny
+    asserts:
+      - failedTemplate: {}
