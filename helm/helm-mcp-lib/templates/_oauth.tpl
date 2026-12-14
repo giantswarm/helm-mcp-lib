@@ -78,8 +78,12 @@ authorizationServer:
       secretKeyRef:
         name: ""
         key: token
+  accessTokenFormat: opaque
+  idPAuthorizationServers: []
+  preRegisteredClients: []
   clientIDMetadataDocuments:
     enabled: true
+    preRegistered: []
   endpoints:
     introspection: false
     userinfo: false
@@ -106,6 +110,31 @@ empty lists included; merge would replace those with the defaults.
 
 {{- define "helm-mcp-lib.oauth.dir" -}}
 /etc/mcp-oauth
+{{- end -}}
+
+{{/*
+An issuer list for mcp-oauth, as JSON {issuers, sources}: each entry with its
+certificateAuthority replaced by the caFile of a projected volume source.
+Call with dict: entries, values (the list's values path, for messages), file
+(the CA file name prefix) and directory.
+*/}}
+{{- define "helm-mcp-lib.oauth.issuerList" -}}
+{{- $issuers := list -}}
+{{- $sources := list -}}
+{{- range $i, $entry := .entries -}}
+{{- $issuer := omit $entry "certificateAuthority" -}}
+{{- with $entry.certificateAuthority -}}
+{{- $path := printf "%s-%d-ca.crt" $.file $i -}}
+{{- if .secretKeyRef -}}
+{{- $sources = append $sources (dict "secret" (dict "name" (required (printf "%s[%d].certificateAuthority.secretKeyRef.name is required" $.values $i) .secretKeyRef.name) "items" (list (dict "key" (.secretKeyRef.key | default "ca.crt") "path" $path)))) -}}
+{{- else -}}
+{{- $sources = append $sources (dict "configMap" (dict "name" (required (printf "%s[%d].certificateAuthority needs secretKeyRef or configMapKeyRef" $.values $i) (dig "configMapKeyRef" "name" "" .)) "items" (list (dict "key" (dig "configMapKeyRef" "key" "" . | default "ca.crt") "path" $path)))) -}}
+{{- end -}}
+{{- $_ := set $issuer "caFile" (printf "%s/%s" $.directory $path) -}}
+{{- end -}}
+{{- $issuers = append $issuers $issuer -}}
+{{- end -}}
+{{- toJson (dict "issuers" $issuers "sources" $sources) -}}
 {{- end -}}
 
 {{/*
@@ -159,20 +188,9 @@ platform's identity contract, and global.domain.
 {{- end -}}
 {{- end -}}
 
-{{- $issuers := list -}}
-{{- range $i, $entry := $resourceServer.trustedIssuers -}}
-{{- $trustedIssuer := omit $entry "certificateAuthority" -}}
-{{- with $entry.certificateAuthority -}}
-{{- $path := printf "trusted-issuer-%d-ca.crt" $i -}}
-{{- if .secretKeyRef -}}
-{{- $sources = append $sources (dict "secret" (dict "name" (required (printf "oauth.resourceServer.trustedIssuers[%d].certificateAuthority.secretKeyRef.name is required" $i) .secretKeyRef.name) "items" (list (dict "key" (.secretKeyRef.key | default "ca.crt") "path" $path)))) -}}
-{{- else -}}
-{{- $sources = append $sources (dict "configMap" (dict "name" (required (printf "oauth.resourceServer.trustedIssuers[%d].certificateAuthority needs secretKeyRef or configMapKeyRef" $i) (dig "configMapKeyRef" "name" "" .)) "items" (list (dict "key" (dig "configMapKeyRef" "key" "" . | default "ca.crt") "path" $path)))) -}}
-{{- end -}}
-{{- $_ := set $trustedIssuer "caFile" (printf "%s/%s" $directory $path) -}}
-{{- end -}}
-{{- $issuers = append $issuers $trustedIssuer -}}
-{{- end -}}
+{{- $trusted := include "helm-mcp-lib.oauth.issuerList" (dict "entries" $resourceServer.trustedIssuers "values" "oauth.resourceServer.trustedIssuers" "file" "trusted-issuer" "directory" $directory) | fromJson -}}
+{{- $issuers := $trusted.issuers -}}
+{{- $sources = concat $sources $trusted.sources -}}
 {{- if and (not $issuers) (not $resourceServer.requireResourceAccessTokens) -}}
 {{- $audiences := list -}}
 {{- range concat (list $clientID) (dig "kubernetes" "audiences" list $identity) -}}
@@ -212,6 +230,9 @@ platform's identity contract, and global.domain.
 {{- $env = append $env (dict "name" "OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS" "value" (printf "%t" $resourceServer.requireResourceAccessTokens)) -}}
 
 {{- if not $authorizationServer.enabled -}}
+{{- if $authorizationServer.idPAuthorizationServers -}}
+{{- fail "oauth.authorizationServer.idPAuthorizationServers requires oauth.authorizationServer.enabled: this server issues the access tokens an ID-JAG is exchanged for" -}}
+{{- end -}}
 {{- if not $issuers -}}
 {{- fail "oauth.authorizationServer.enabled false accepts only trusted issuer tokens: set oauth.resourceServer.trustedIssuers, or the OpenID Provider's issuer and client ID it is derived from" -}}
 {{- end -}}
@@ -262,6 +283,26 @@ platform's identity contract, and global.domain.
 {{- end -}}
 {{- end -}}
 {{- $env = append $env (dict "name" "OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS" "value" (printf "%t" $authorizationServer.clientIDMetadataDocuments.enabled)) -}}
+{{- with $authorizationServer.clientIDMetadataDocuments.preRegistered -}}
+{{- if not $authorizationServer.clientIDMetadataDocuments.enabled -}}
+{{- fail "oauth.authorizationServer.clientIDMetadataDocuments.preRegistered requires clientIDMetadataDocuments.enabled" -}}
+{{- end -}}
+{{- $env = append $env (dict "name" "OAUTH_PRE_REGISTERED_CLIENT_ID_METADATA_DOCUMENTS" "value" (toJson .)) -}}
+{{- end -}}
+{{- with $authorizationServer.preRegisteredClients -}}
+{{- $env = append $env (dict "name" "OAUTH_PRE_REGISTERED_CLIENTS" "value" (toJson .)) -}}
+{{- end -}}
+{{- if ne $authorizationServer.accessTokenFormat "opaque" -}}
+{{- $env = append $env (dict "name" "OAUTH_ACCESS_TOKEN_FORMAT" "value" $authorizationServer.accessTokenFormat) -}}
+{{- end -}}
+{{- if $authorizationServer.idPAuthorizationServers -}}
+{{- if ne $authorizationServer.accessTokenFormat "jwt" -}}
+{{- fail "oauth.authorizationServer.idPAuthorizationServers requires oauth.authorizationServer.accessTokenFormat jwt" -}}
+{{- end -}}
+{{- $idPAuthorizationServers := include "helm-mcp-lib.oauth.issuerList" (dict "entries" $authorizationServer.idPAuthorizationServers "values" "oauth.authorizationServer.idPAuthorizationServers" "file" "idp-authorization-server" "directory" $directory) | fromJson -}}
+{{- $env = append $env (dict "name" "OAUTH_IDP_AUTHORIZATION_SERVERS" "value" (toJson $idPAuthorizationServers.issuers)) -}}
+{{- $sources = concat $sources $idPAuthorizationServers.sources -}}
+{{- end -}}
 {{- if $authorizationServer.endpoints.introspection -}}
 {{- $env = append $env (dict "name" "OAUTH_ENABLE_INTROSPECTION_ENDPOINT" "value" "true") -}}
 {{- end -}}

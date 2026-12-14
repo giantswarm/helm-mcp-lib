@@ -24,6 +24,7 @@ server read them. mcp-oauth warns about secret files that others can read.
 | `openid-provider-client-secret` | `authorizationServer.openIDProvider.client.secretKeyRef` | `OAUTH_DEX_CLIENT_SECRET_FILE`, `OAUTH_GOOGLE_CLIENT_SECRET_FILE` |
 | `openid-provider-ca.crt` | `authorizationServer.openIDProvider.certificateAuthority.secretKeyRef` | `OAUTH_DEX_CA_FILE` |
 | `trusted-issuer-<i>-ca.crt` | `resourceServer.trustedIssuers[i].certificateAuthority` | `caFile` of the issuer in `OAUTH_TRUSTED_ISSUERS` |
+| `idp-authorization-server-<i>-ca.crt` | `authorizationServer.idPAuthorizationServers[i].certificateAuthority` | `caFile` of the server in `OAUTH_IDP_AUTHORIZATION_SERVERS` |
 | `initial-access-token` | `authorizationServer.dynamicClientRegistration.initialAccessToken.secretKeyRef` | `OAUTH_INITIAL_ACCESS_TOKEN_FILE` |
 | `valkey-password` | `authorizationServer.storage.valkey.password.secretKeyRef` | `OAUTH_VALKEY_PASSWORD_FILE` |
 | `encryption-key` | `encryptionKey.secretKeyRef` | `OAUTH_ENCRYPTION_KEY_FILE` |
@@ -102,6 +103,43 @@ must choose its compatibility policy explicitly.
 The requirements are in [MCP authorization security considerations](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/authorization/security-considerations.mdx)
 and [RFC 8707 section 2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2).
 
+## Accepting ID-JAGs
+
+With the MCP [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization)
+extension, a client gets an Identity Assertion JWT Authorization Grant (ID-JAG)
+from the organization's IdP and exchanges it at this server for an access token
+([draft-ietf-oauth-identity-assertion-authz-grant section 4.4](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-identity-assertion-authz-grant#section-4.4)).
+This server is then the Resource Authorization Server, and the IdP an IdP
+Authorization Server. List the IdP in
+`authorizationServer.idPAuthorizationServers` and register the client, either in
+`authorizationServer.preRegisteredClients` or as a document in
+`authorizationServer.clientIDMetadataDocuments.preRegistered`.
+
+mcp-oauth adds two requirements the draft leaves open:
+`authorizationServer.accessTokenFormat: jwt`, and clients that authenticate
+with `private_key_jwt` and are allowed the
+`urn:ietf:params:oauth:grant-type:jwt-bearer` grant.
+
+```yaml
+oauth:
+  authorizationServer:
+    accessTokenFormat: jwt
+    idPAuthorizationServers:
+      - issuer: https://dex.example.com
+        certificateAuthority:
+          secretKeyRef:
+            name: dex-ca
+```
+
+Without `jwksURI`, mcp-oauth reads the JWKS URL from the issuer's metadata.
+Listing an IdP does not accept its bearer tokens: that takes an entry in
+`resourceServer.trustedIssuers` as well. JWT access tokens are signed with a key
+derived from the encryption key, so replacing the key invalidates the access
+tokens already issued.
+
+The client lists are passed to mcp-oauth as written. In YAML, quote a JWK's `"y"`
+key: Helm reads a bare `y` as the boolean `true`.
+
 ## Names and contracts
 
 Chart keys configure mcp-oauth; they are not OAuth metadata sent on the wire.
@@ -113,6 +151,10 @@ Chart keys configure mcp-oauth; they are not OAuth metadata sent on the wire.
 | `resource`, `authorizationServers` | RFC 9728 protected resource metadata fields `resource` and `authorization_servers` |
 | `dynamicClientRegistration`, `initialAccessToken` | RFC 7591 registration and its initial access token |
 | `clientIDMetadataDocuments` | MCP Client ID Metadata Documents; URL client identifiers |
+| `clientIDMetadataDocuments.preRegistered` | draft-ietf-oauth-client-id-metadata-document section 9.2, Pre-Registering Client Identifier URLs: mcp-oauth uses each document as written and never fetches it |
+| `preRegisteredClients` | MCP client registration's Pre-registration: confidential clients registered out of band, written as RFC 7591 client metadata |
+| `idPAuthorizationServers` | draft-ietf-oauth-identity-assertion-authz-grant section 2.1 IdP Authorization Server: the issuers whose ID-JAGs this server, as Resource Authorization Server, accepts (section 4.4.1) |
+| `accessTokenFormat` | mcp-oauth configuration name: `opaque`, or `jwt` for RFC 9068 JWT access tokens (RFC 6749 section 1.4 leaves the format to the server) |
 | `clientConfiguration` | RFC 7592 client configuration endpoint |
 | `trustedIssuers`, `jwksURI`, `openIDProvider`, `requireResourceAccessTokens` | mcp-oauth configuration names, not standardized OAuth metadata fields; `openIDProvider` marks an accepted provider ID token for application context |
 | `secretKeyRef`, `configMapKeyRef` | Kubernetes key references in the release namespace |

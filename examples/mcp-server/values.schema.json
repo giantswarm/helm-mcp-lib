@@ -3740,6 +3740,66 @@
         "oauth.schema.json": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$defs": {
+                "certificateAuthority": {
+                    "type": "object",
+                    "description": "A CA bundle from a Secret or a ConfigMap the release owns, mounted as mcp-oauth's caFile.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "configMapKeyRef": {
+                            "$ref": "#/$defs/oauth.schema.json/$defs/keyRef"
+                        },
+                        "secretKeyRef": {
+                            "$ref": "#/$defs/oauth.schema.json/$defs/keyRef"
+                        }
+                    },
+                    "maxProperties": 1,
+                    "minProperties": 1
+                },
+                "idPAuthorizationServer": {
+                    "type": "object",
+                    "description": "An IdP Authorization Server; mcp-oauth's IdP Authorization Server object, with certificateAuthority in place of caFile.",
+                    "required": [
+                        "issuer"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                        "allowPrivateIPJWKSHosts": {
+                            "type": "array",
+                            "description": "Hostnames whose JWKS endpoint may resolve to a private address.",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "allowedClaims": {
+                            "type": "object",
+                            "description": "Claim name to exact value or glob pattern an ID-JAG must match.",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "certificateAuthority": {
+                            "$ref": "#/$defs/oauth.schema.json/$defs/certificateAuthority",
+                            "description": "CA bundle for the issuer's metadata and JWKS endpoints."
+                        },
+                        "issuer": {
+                            "type": "string",
+                            "description": "https issuer identifier, no query or fragment."
+                        },
+                        "jwksURI": {
+                            "type": "string",
+                            "description": "https JWKS endpoint. Empty reads jwks_uri from the issuer's metadata."
+                        },
+                        "subjectClaim": {
+                            "type": "string",
+                            "description": "sub (the default) or email, accepted only when email_verified is true.",
+                            "enum": [
+                                "",
+                                "sub",
+                                "email"
+                            ]
+                        }
+                    }
+                },
                 "keyRef": {
                     "type": "object",
                     "description": "A key of a Secret or ConfigMap in the release namespace.",
@@ -3793,19 +3853,8 @@
                             "minItems": 1
                         },
                         "certificateAuthority": {
-                            "type": "object",
-                            "description": "CA bundle for the JWKS endpoint, from a Secret or a ConfigMap the release owns.",
-                            "additionalProperties": false,
-                            "properties": {
-                                "configMapKeyRef": {
-                                    "$ref": "#/$defs/oauth.schema.json/$defs/keyRef"
-                                },
-                                "secretKeyRef": {
-                                    "$ref": "#/$defs/oauth.schema.json/$defs/keyRef"
-                                }
-                            },
-                            "maxProperties": 1,
-                            "minProperties": 1
+                            "$ref": "#/$defs/oauth.schema.json/$defs/certificateAuthority",
+                            "description": "CA bundle for the JWKS endpoint, from a Secret or a ConfigMap the release owns."
                         },
                         "issuer": {
                             "type": "string",
@@ -3841,6 +3890,15 @@
                     "description": "This server's own authorization server: people sign in through its OpenID Provider and MCP clients get tokens from this server.",
                     "additionalProperties": false,
                     "properties": {
+                        "accessTokenFormat": {
+                            "type": "string",
+                            "description": "Format of the access tokens this server issues (OAUTH_ACCESS_TOKEN_FORMAT): opaque, or jwt for RFC 9068 JWT access tokens, signed with a key derived from the encryption key. mcp-oauth requires jwt with idPAuthorizationServers.",
+                            "enum": [
+                                "opaque",
+                                "jwt"
+                            ],
+                            "default": "opaque"
+                        },
                         "clientIDMetadataDocuments": {
                             "type": "object",
                             "description": "Client ID Metadata Documents (MCP).",
@@ -3850,6 +3908,24 @@
                                     "type": "boolean",
                                     "description": "Accept URL client IDs (OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS).",
                                     "default": true
+                                },
+                                "preRegistered": {
+                                    "type": "array",
+                                    "description": "Pre-registered Client Identifier URLs (OAUTH_PRE_REGISTERED_CLIENT_ID_METADATA_DOCUMENTS, draft-ietf-oauth-client-id-metadata-document section 9.2): each a Client ID Metadata Document that mcp-oauth uses as written and never fetches. Requires enabled.",
+                                    "items": {
+                                        "type": "object",
+                                        "required": [
+                                            "client_id"
+                                        ],
+                                        "additionalProperties": true,
+                                        "properties": {
+                                            "client_id": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            }
+                                        }
+                                    },
+                                    "default": []
                                 }
                             }
                         },
@@ -3906,6 +3982,14 @@
                                     "default": false
                                 }
                             }
+                        },
+                        "idPAuthorizationServers": {
+                            "type": "array",
+                            "description": "IdP Authorization Servers whose ID-JAGs this server, as their Resource Authorization Server, exchanges for its access tokens (OAUTH_IDP_AUTHORIZATION_SERVERS, draft-ietf-oauth-identity-assertion-authz-grant section 4.4.1), set only by installation administrators. Requires accessTokenFormat jwt. Their bearer tokens are accepted only when the issuer is also in resourceServer.trustedIssuers.",
+                            "items": {
+                                "$ref": "#/$defs/oauth.schema.json/$defs/idPAuthorizationServer"
+                            },
+                            "default": []
                         },
                         "issuer": {
                             "type": "string",
@@ -3981,6 +4065,24 @@
                                     "default": []
                                 }
                             }
+                        },
+                        "preRegisteredClients": {
+                            "type": "array",
+                            "description": "Confidential clients registered out of band (OAUTH_PRE_REGISTERED_CLIENTS, MCP pre-registration): each the RFC 7591 metadata of a private_key_jwt client with its public keys inline.",
+                            "items": {
+                                "type": "object",
+                                "required": [
+                                    "client_id"
+                                ],
+                                "additionalProperties": true,
+                                "properties": {
+                                    "client_id": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    }
+                                }
+                            },
+                            "default": []
                         },
                         "storage": {
                             "type": "object",
