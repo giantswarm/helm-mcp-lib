@@ -3,7 +3,7 @@ module github.com/giantswarm/helm-mcp-lib/test
 go 1.26.0
 
 require (
-	github.com/giantswarm/mcp-oauth v1.34.0
+	github.com/giantswarm/mcp-oauth v1.34.1-0.20261214103901-9f5b3572be1d
 	github.com/giantswarm/mcp-toolkit/telemetry v0.3.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/mark3labs/mcp-go v1.9.0

@@ -585,3 +585,35 @@ tests:
       oauth.authorizationServer.upstream.issuer: https://dex.example.com
     asserts:
       - failedTemplate: {}
+  - it: an ID-JAG backend renders its IdP, clients and JWT access tokens
+    values:
+      - values/id-jag.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_IDP_AUTHORIZATION_SERVERS
+            value: '[{"allowPrivateIPJWKSHosts":["dex.example.com"],"caFile":"/etc/mcp-oauth/idp-authorization-server-0-ca.crt","issuer":"https://dex.example.com"}]'
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_ACCESS_TOKEN_FORMAT
+            value: jwt
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_PRE_REGISTERED_CLIENTS
+            value: '[{"client_id":"gateway","grant_types":["urn:ietf:params:oauth:grant-type:jwt-bearer"],"jwks":{"keys":[{"alg":"ES256","crv":"P-256","kid":"gateway","kty":"EC","use":"sig","x":"btJYHI7gt3Yt_CpufRcEg2BgrGTB6JTbXOIO7iZORIA","y":"vKVdNw2hk3p5nPcFbp2Cm0oAF1P2I8uwQAUy6gnoPOw"}]},"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_signing_alg":"ES256"}]'
+      - contains:
+          path: spec.template.spec.volumes[0].projected.sources
+          content:
+            secret:
+              name: idp-ca
+              items:
+                - key: ca.crt
+                  path: idp-authorization-server-0-ca.crt
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_TRUSTED_ISSUERS
+          any: true

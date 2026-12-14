@@ -1,0 +1,48 @@
+oauth:
+  authorizationServer:
+    accessTokenFormat: jwt
+    idPAuthorizationServers:
+      - issuer: https://dex.example.com
+        allowPrivateIPJWKSHosts: [dex.example.com]
+        certificateAuthority:
+          secretKeyRef:
+            name: idp-ca
+    preRegisteredClients:
+      - client_id: gateway
+        grant_types: [urn:ietf:params:oauth:grant-type:jwt-bearer]
+        token_endpoint_auth_method: private_key_jwt
+        token_endpoint_auth_signing_alg: ES256
+        jwks:
+          keys:
+            - kty: EC
+              crv: P-256
+              kid: gateway
+              use: sig
+              alg: ES256
+              x: btJYHI7gt3Yt_CpufRcEg2BgrGTB6JTbXOIO7iZORIA
+              "y": vKVdNw2hk3p5nPcFbp2Cm0oAF1P2I8uwQAUy6gnoPOw
+    clientIDMetadataDocuments:
+      preRegistered:
+        - client_id: https://gateway.example.com/client.json
+          client_name: gateway
+          redirect_uris: [https://gateway.example.com/callback]
+          grant_types: [urn:ietf:params:oauth:grant-type:jwt-bearer]
+          token_endpoint_auth_method: private_key_jwt
+          token_endpoint_auth_signing_alg: ES256
+          jwks:
+            keys:
+              - kty: EC
+                crv: P-256
+                kid: gateway
+                use: sig
+                alg: ES256
+                x: btJYHI7gt3Yt_CpufRcEg2BgrGTB6JTbXOIO7iZORIA
+                "y": vKVdNw2hk3p5nPcFbp2Cm0oAF1P2I8uwQAUy6gnoPOw
+global:
+  domain: example.com
+  identity:
+    issuerUrl: https://dex.example.com
+    clientId: mcp
+    existingSecret: idp
+    ca:
+      secretName: idp-ca

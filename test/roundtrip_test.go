@@ -21,6 +21,9 @@ import (
 	"time"
 
 	"github.com/giantswarm/mcp-oauth/oauthconfig"
+	"github.com/giantswarm/mcp-oauth/providers/mock"
+	"github.com/giantswarm/mcp-oauth/server"
+	"github.com/giantswarm/mcp-oauth/storage/memory"
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v4"
 )
@@ -155,6 +158,40 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		opened, err := encryptor.Decrypt(sealed)
 		require.NoError(t, err)
 		require.Equal(t, "token", opened)
+	})
+
+	t.Run("ID-JAG backend", func(t *testing.T) {
+		setEnv(t, render(t, helm, "id-jag.yaml"), cluster)
+		settings, err := oauthconfig.SettingsFromEnv()
+		require.NoError(t, err)
+
+		require.True(t, settings.Server.IsJWTAccessTokenFormat())
+		require.Len(t, settings.IdPAuthorizationServers, 1)
+		idp := settings.IdPAuthorizationServers[0]
+		require.Equal(t, "https://dex.example.com", idp.Issuer)
+		require.Empty(t, idp.JwksURL, "read from the issuer's metadata")
+		require.NotNil(t, idp.RootCAs)
+		require.Equal(t, []string{"dex.example.com"}, idp.AllowPrivateIPJWKSHosts)
+		require.Empty(t, settings.TrustedIssuers, "an IdP Authorization Server is not a trusted issuer")
+		require.Len(t, settings.Server.PreRegisteredClients, 1)
+		require.Equal(t, "gateway", settings.Server.PreRegisteredClients[0].ClientID)
+		require.Len(t, settings.Server.PreRegisteredClientIDMetadataDocuments, 1)
+		require.Equal(t, "https://gateway.example.com/client.json", settings.Server.PreRegisteredClientIDMetadataDocuments[0].ClientID)
+
+		// oauthconfig.Setup would discover the Dex provider, which this test
+		// has no network for; the mock provider keeps the rest of the checks.
+		config := *settings.Server
+		key, ok := settings.Encryptor.AccessTokenSigningKey()
+		require.True(t, ok)
+		config.AccessTokenSigningKey = key
+		config.AccessTokenSigningKeyID = "derived"
+		config.AccessTokenSigningAlgorithm = server.SigningAlgorithmES256
+		store := memory.New()
+		t.Cleanup(store.Stop)
+		srv, err := server.New(mock.NewProvider(), store, store, store, &config, nil,
+			server.WithIdPAuthorizationServers(settings.IdPAuthorizationServers))
+		require.NoError(t, err, "mcp-oauth accepts the rendered combination")
+		require.True(t, srv.AcceptsIDJAGs())
 	})
 
 	t.Run("google", func(t *testing.T) {
