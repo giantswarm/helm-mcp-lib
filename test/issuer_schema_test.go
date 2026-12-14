@@ -3,13 +3,12 @@ package test
 import (
 	"encoding/json"
 	"go/ast"
-	"go/build"
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -64,22 +63,15 @@ func TestIssuerSchemasMatchMCPOAuth(t *testing.T) {
 	}
 }
 
-// mcpOAuthDir is the module cache directory of the required mcp-oauth.
+// mcpOAuthDir is the module cache directory of the required mcp-oauth. go
+// test puts the go command that runs it first on PATH.
 func mcpOAuthDir(t *testing.T) string {
 	t.Helper()
-	info, ok := debug.ReadBuildInfo()
-	require.True(t, ok)
-	index := slices.IndexFunc(info.Deps, func(m *debug.Module) bool { return m.Path == mcpOAuth })
-	require.NotEqual(t, -1, index, "%s is not a dependency", mcpOAuth)
-	module := info.Deps[index]
-	if module.Replace != nil {
-		module = module.Replace
-	}
-	cache := os.Getenv("GOMODCACHE")
-	if cache == "" {
-		cache = filepath.Join(filepath.SplitList(build.Default.GOPATH)[0], "pkg", "mod")
-	}
-	return filepath.Join(cache, module.Path+"@"+module.Version)
+	out, err := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{if .Replace}}{{.Replace.Dir}}{{else}}{{.Dir}}{{end}}", mcpOAuth).Output()
+	require.NoError(t, err)
+	dir := strings.TrimSpace(string(out))
+	require.NotEmpty(t, dir, "%s is not downloaded", mcpOAuth)
+	return dir
 }
 
 // jsonKeys returns the json tag names of the fields of the named struct type

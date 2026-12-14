@@ -228,14 +228,11 @@ platform's identity contract, and global.domain.
 {{- $env = append $env (dict "name" "OAUTH_TRUSTED_ISSUERS" "value" (toJson .)) -}}
 {{- end -}}
 {{- $env = append $env (dict "name" "OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS" "value" (printf "%t" $resourceServer.requireResourceAccessTokens)) -}}
-{{- /* Rendered with the authorization server off too, so that mcp-oauth refuses the combination instead of the list being dropped. */ -}}
-{{- $idPAuthorizationServers := include "helm-mcp-lib.oauth.issuerList" (dict "entries" $authorizationServer.idPAuthorizationServers "values" "oauth.authorizationServer.idPAuthorizationServers" "file" "idp-authorization-server" "directory" $directory) | fromJson -}}
-{{- with $idPAuthorizationServers.issuers -}}
-{{- $env = append $env (dict "name" "OAUTH_IDP_AUTHORIZATION_SERVERS" "value" (toJson .)) -}}
-{{- end -}}
-{{- $sources = concat $sources $idPAuthorizationServers.sources -}}
 
 {{- if not $authorizationServer.enabled -}}
+{{- if $authorizationServer.idPAuthorizationServers -}}
+{{- fail "oauth.authorizationServer.idPAuthorizationServers requires oauth.authorizationServer.enabled: this server issues the access tokens an ID-JAG is exchanged for" -}}
+{{- end -}}
 {{- if not $issuers -}}
 {{- fail "oauth.authorizationServer.enabled false accepts only trusted issuer tokens: set oauth.resourceServer.trustedIssuers, or the OpenID Provider's issuer and client ID it is derived from" -}}
 {{- end -}}
@@ -287,6 +284,9 @@ platform's identity contract, and global.domain.
 {{- end -}}
 {{- $env = append $env (dict "name" "OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS" "value" (printf "%t" $authorizationServer.clientIDMetadataDocuments.enabled)) -}}
 {{- with $authorizationServer.clientIDMetadataDocuments.preRegistered -}}
+{{- if not $authorizationServer.clientIDMetadataDocuments.enabled -}}
+{{- fail "oauth.authorizationServer.clientIDMetadataDocuments.preRegistered requires clientIDMetadataDocuments.enabled" -}}
+{{- end -}}
 {{- $env = append $env (dict "name" "OAUTH_PRE_REGISTERED_CLIENT_ID_METADATA_DOCUMENTS" "value" (toJson .)) -}}
 {{- end -}}
 {{- with $authorizationServer.preRegisteredClients -}}
@@ -294,6 +294,14 @@ platform's identity contract, and global.domain.
 {{- end -}}
 {{- if ne $authorizationServer.accessTokenFormat "opaque" -}}
 {{- $env = append $env (dict "name" "OAUTH_ACCESS_TOKEN_FORMAT" "value" $authorizationServer.accessTokenFormat) -}}
+{{- end -}}
+{{- if $authorizationServer.idPAuthorizationServers -}}
+{{- if ne $authorizationServer.accessTokenFormat "jwt" -}}
+{{- fail "oauth.authorizationServer.idPAuthorizationServers requires oauth.authorizationServer.accessTokenFormat jwt" -}}
+{{- end -}}
+{{- $idPAuthorizationServers := include "helm-mcp-lib.oauth.issuerList" (dict "entries" $authorizationServer.idPAuthorizationServers "values" "oauth.authorizationServer.idPAuthorizationServers" "file" "idp-authorization-server" "directory" $directory) | fromJson -}}
+{{- $env = append $env (dict "name" "OAUTH_IDP_AUTHORIZATION_SERVERS" "value" (toJson $idPAuthorizationServers.issuers)) -}}
+{{- $sources = concat $sources $idPAuthorizationServers.sources -}}
 {{- end -}}
 {{- if $authorizationServer.endpoints.introspection -}}
 {{- $env = append $env (dict "name" "OAUTH_ENABLE_INTROSPECTION_ENDPOINT" "value" "true") -}}

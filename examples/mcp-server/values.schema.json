@@ -3788,6 +3788,15 @@
                         "jwksURI": {
                             "type": "string",
                             "description": "https JWKS endpoint. Empty reads jwks_uri from the issuer's metadata."
+                        },
+                        "subjectClaim": {
+                            "type": "string",
+                            "description": "sub (the default) or email, accepted only when email_verified is true.",
+                            "enum": [
+                                "",
+                                "sub",
+                                "email"
+                            ]
                         }
                     }
                 },
@@ -3883,7 +3892,7 @@
                     "properties": {
                         "accessTokenFormat": {
                             "type": "string",
-                            "description": "Format of the access tokens this server issues (OAUTH_ACCESS_TOKEN_FORMAT, RFC 6749 section 1.4): opaque, or jwt for RFC 9068 JWT access tokens, signed with a key derived from the encryption key. idPAuthorizationServers requires jwt.",
+                            "description": "Format of the access tokens this server issues (OAUTH_ACCESS_TOKEN_FORMAT): opaque, or jwt for RFC 9068 JWT access tokens, signed with a key derived from the encryption key. mcp-oauth requires jwt with idPAuthorizationServers.",
                             "enum": [
                                 "opaque",
                                 "jwt"
@@ -3902,7 +3911,7 @@
                                 },
                                 "preRegistered": {
                                     "type": "array",
-                                    "description": "Pre-registered Client Identifier URLs (OAUTH_PRE_REGISTERED_CLIENT_ID_METADATA_DOCUMENTS, CIMD draft-03 section 9.2): each a Client ID Metadata Document used as written instead of fetched. Requires enabled.",
+                                    "description": "Pre-registered Client Identifier URLs (OAUTH_PRE_REGISTERED_CLIENT_ID_METADATA_DOCUMENTS, draft-ietf-oauth-client-id-metadata-document section 9.2): each a Client ID Metadata Document that mcp-oauth uses as written and never fetches. Requires enabled.",
                                     "items": {
                                         "type": "object",
                                         "required": [
@@ -3976,7 +3985,7 @@
                         },
                         "idPAuthorizationServers": {
                             "type": "array",
-                            "description": "IdP Authorization Servers whose ID-JAGs clients exchange for access tokens of this server (OAUTH_IDP_AUTHORIZATION_SERVERS, draft-ietf-oauth-identity-assertion-authz-grant section 4.4), set only by installation administrators. Requires accessTokenFormat jwt. Their bearer tokens are accepted only when the issuer is also in resourceServer.trustedIssuers.",
+                            "description": "IdP Authorization Servers whose ID-JAGs this server, as their Resource Authorization Server, exchanges for its access tokens (OAUTH_IDP_AUTHORIZATION_SERVERS, draft-ietf-oauth-identity-assertion-authz-grant section 4.4.1), set only by installation administrators. Requires accessTokenFormat jwt. Their bearer tokens are accepted only when the issuer is also in resourceServer.trustedIssuers.",
                             "items": {
                                 "$ref": "#/$defs/oauth.schema.json/$defs/idPAuthorizationServer"
                             },

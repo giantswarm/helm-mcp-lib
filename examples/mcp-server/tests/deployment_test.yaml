@@ -585,7 +585,8 @@ tests:
       oauth.authorizationServer.upstream.issuer: https://dex.example.com
     asserts:
       - failedTemplate: {}
-  - it: an ID-JAG backend renders its IdP, clients and JWT access tokens
+
+  - it: a Resource Authorization Server renders its IdP Authorization Server, clients and JWT access tokens
     values:
       - values/id-jag.yaml
     asserts:
@@ -617,3 +618,31 @@ tests:
           content:
             name: OAUTH_TRUSTED_ISSUERS
           any: true
+
+  - it: a Resource Authorization Server issues JWT access tokens
+    values:
+      - values/id-jag.yaml
+    set:
+      oauth.authorizationServer.accessTokenFormat: opaque
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.idPAuthorizationServers requires oauth.authorizationServer.accessTokenFormat jwt
+
+  - it: a Resource Authorization Server runs the authorization server
+    values:
+      - values/id-jag.yaml
+    set:
+      oauth.authorizationServer.enabled: false
+      oauth.resourceServer.authorizationServers: [https://dex.example.com]
+    asserts:
+      - failedTemplate:
+          errorMessage: "oauth.authorizationServer.idPAuthorizationServers requires oauth.authorizationServer.enabled: this server issues the access tokens an ID-JAG is exchanged for"
+
+  - it: pre-registered Client ID Metadata Documents need Client ID Metadata Documents
+    values:
+      - values/id-jag.yaml
+    set:
+      oauth.authorizationServer.clientIDMetadataDocuments.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: oauth.authorizationServer.clientIDMetadataDocuments.preRegistered requires clientIDMetadataDocuments.enabled

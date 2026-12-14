@@ -160,7 +160,7 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		require.Equal(t, "token", opened)
 	})
 
-	t.Run("ID-JAG backend", func(t *testing.T) {
+	t.Run("Resource Authorization Server for ID-JAGs", func(t *testing.T) {
 		setEnv(t, render(t, helm, "id-jag.yaml"), cluster)
 		settings, err := oauthconfig.SettingsFromEnv()
 		require.NoError(t, err)
