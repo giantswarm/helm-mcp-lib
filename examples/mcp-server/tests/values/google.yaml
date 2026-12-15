@@ -1,6 +1,4 @@
 oauth:
-  resourceServer:
-    requireResourceAccessTokens: false
   authorizationServer:
     issuer: https://mcp.example.com/
     openIDProvider:

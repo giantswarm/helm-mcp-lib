@@ -1,0 +1,12 @@
+oauth:
+  resourceServer:
+    requireResourceAccessTokens: false
+    trustedIssuers:
+      - issuer: https://dex.example.com
+        jwksURI: https://dex.example.com/keys
+        audiences: [muster]
+        openIDProvider: true
+        acceptedTypHeaders: ["", "JWT"]
+        allowPrivateIPJWKSHosts: [dex.example.com]
+        certificateAuthority:
+          secretKeyRef: {name: issuer-ca, key: ca.crt}

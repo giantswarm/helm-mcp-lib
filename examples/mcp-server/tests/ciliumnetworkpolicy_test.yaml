@@ -20,7 +20,6 @@ tests:
           value:
             - fromEntities:
                 - host
-                - remote-node
               toPorts:
                 - ports:
                     - port: http
@@ -76,7 +75,6 @@ tests:
           value:
             - fromEntities:
                 - host
-                - remote-node
               toPorts:
                 - ports:
                     - port: http

@@ -25,10 +25,8 @@ tests:
                   fieldPath: spec.nodeName
             - name: OAUTH_ISSUER
               value: https://r-mcp-server.example.com
-            - name: OAUTH_TRUSTED_ISSUERS
-              value: '[{"acceptedTypHeaders":["","JWT"],"allowPrivateIPJWKSHosts":["dex.example.com"],"audiences":["mcp","kubernetes"],"caFile":"/etc/mcp-oauth/openid-provider-ca.crt","issuer":"https://dex.example.com","jwksURI":"https://dex.example.com/keys","openIDProvider":true}]'
             - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
-              value: "false"
+              value: "true"
             - name: OAUTH_PROVIDER
               value: dex
             - name: OAUTH_DEX_ISSUER_URL
@@ -224,10 +222,8 @@ tests:
                   fieldPath: spec.nodeName
             - name: OAUTH_ISSUER
               value: https://mcp.example.com/
-            - name: OAUTH_TRUSTED_ISSUERS
-              value: '[{"acceptedTypHeaders":["JWT"],"audiences":["mcp.apps.googleusercontent.com"],"issuer":"https://accounts.google.com","jwksURI":"https://www.googleapis.com/oauth2/v3/certs","openIDProvider":true}]'
             - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
-              value: "false"
+              value: "true"
             - name: OAUTH_PROVIDER
               value: google
             - name: OAUTH_GOOGLE_CLIENT_ID
@@ -440,6 +436,15 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: oauth.authorizationServer.openIDProvider.scopes and connectorID apply to dex only
+
+  - it: refuses requireResourceAccessTokens false without trustedIssuers
+    values:
+      - values/platform.yaml
+    set:
+      oauth.resourceServer.requireResourceAccessTokens: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "oauth.resourceServer.requireResourceAccessTokens false relaxes only the tokens of oauth.resourceServer.trustedIssuers: list the issuers it applies to, or set it true"
 
   - it: renders the defaults without an oauth key
     set:

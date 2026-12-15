@@ -108,14 +108,23 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		require.Equal(t, "mcp", settings.Dex.ClientID)
 		require.Equal(t, "platform-secret", settings.Dex.ClientSecret)
 		require.NotNil(t, settings.Dex.RootCAs)
-		require.Len(t, settings.TrustedIssuers, 1)
-		require.Equal(t, "https://dex.example.com", settings.TrustedIssuers[0].Issuer)
-		require.Equal(t, []string{"mcp", "kubernetes"}, settings.TrustedIssuers[0].AllowedAudiences)
-		require.True(t, settings.TrustedIssuers[0].OpenIDProvider)
-		require.NotNil(t, settings.TrustedIssuers[0].RootCAs)
+		require.Empty(t, settings.TrustedIssuers, "no issuer is trusted that trustedIssuers does not list")
 		require.True(t, settings.Server.EnableClientIDMetadataDocuments)
 		require.Nil(t, settings.Valkey)
 		require.NotNil(t, settings.Encryptor)
+	})
+
+	t.Run("an OpenID Provider listed explicitly as a trusted issuer", func(t *testing.T) {
+		setEnv(t, render(t, helm, "platform.yaml", "-f", filepath.Join(chart, "tests", "values", "bridge.yaml")), cluster)
+		settings, err := oauthconfig.SettingsFromEnv()
+		require.NoError(t, err)
+
+		require.Len(t, settings.TrustedIssuers, 1)
+		require.Equal(t, "https://dex.example.com", settings.TrustedIssuers[0].Issuer)
+		require.Equal(t, []string{"muster"}, settings.TrustedIssuers[0].AllowedAudiences)
+		require.True(t, settings.TrustedIssuers[0].OpenIDProvider)
+		require.NotNil(t, settings.TrustedIssuers[0].RootCAs)
+		require.False(t, settings.Server.RequireResourceAccessTokens)
 	})
 
 	t.Run("every authorization server setting", func(t *testing.T) {
@@ -206,12 +215,11 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		require.Equal(t, "mcp.apps.googleusercontent.com", settings.Google.ClientID)
 		require.Equal(t, "google-secret", settings.Google.ClientSecret)
 		require.Equal(t, "https://mcp.example.com/oauth/callback", settings.Google.RedirectURL)
-		require.Len(t, settings.TrustedIssuers, 1)
-		require.Equal(t, "https://accounts.google.com", settings.TrustedIssuers[0].Issuer)
+		require.Empty(t, settings.TrustedIssuers)
 	})
 
 	t.Run("resource binding is the default", func(t *testing.T) {
-		setEnv(t, render(t, helm, "google.yaml", "--set", "oauth.resourceServer.requireResourceAccessTokens=true"), cluster)
+		setEnv(t, render(t, helm, "google.yaml"), cluster)
 		settings, err := oauthconfig.SettingsFromEnv()
 		require.NoError(t, err)
 		require.True(t, settings.Server.RequireResourceAccessTokens)

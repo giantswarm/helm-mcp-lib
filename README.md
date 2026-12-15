@@ -61,8 +61,8 @@ image under `example.invalid`; select a released server image before deployment.
 [docs/oauth.md](docs/oauth.md) lists what the templates render.
 
 The default requires resource-bound access tokens and disables Dynamic Client
-Registration. Existing direct ID-token login requires an explicit compatibility
-setting; see [authorization policy](docs/oauth.md#authorization-policy).
+Registration. Accepting ID tokens as bearer tokens requires an explicit trusted
+issuer entry; see [authorization policy](docs/oauth.md#authorization-policy).
 
 ## Development
 

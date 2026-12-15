@@ -92,8 +92,8 @@ egress: []
 
 {{/*
 The server's cilium.io/v2 CiliumNetworkPolicy while
-ciliumNetworkPolicy.enabled: the kubelet's probes from the host and
-remote-node entities on the container port named http, DNS egress through Cilium's DNS proxy (which toFQDNs
+ciliumNetworkPolicy.enabled: the kubelet's probes from the host entity,
+the local node, on the container port named http, DNS egress through Cilium's DNS proxy (which toFQDNs
 egress rules need), then ciliumNetworkPolicy.ingress and
 ciliumNetworkPolicy.egress as written, each item a CiliumNetworkPolicy rule.
 Call with the root context.
@@ -115,7 +115,6 @@ spec:
   ingress:
     - fromEntities:
         - host
-        - remote-node
       toPorts:
         - ports:
             - port: http

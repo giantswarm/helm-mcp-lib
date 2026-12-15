@@ -162,8 +162,7 @@ platform's identity contract, and global.domain.
 {{- $issuer = required "oauth.authorizationServer.issuer is required (or set global.domain)" $issuer -}}
 
 {{- $openIDProviderType := $openIDProvider.type | default (dig "type" "" $identity) | default "dex" -}}
-{{- $usesOpenIDProvider := or $authorizationServer.enabled (and (not $resourceServer.trustedIssuers) (not $resourceServer.requireResourceAccessTokens)) -}}
-{{- if and $usesOpenIDProvider (not (has $openIDProviderType (list "dex" "google"))) -}}
+{{- if and $authorizationServer.enabled (not (has $openIDProviderType (list "dex" "google"))) -}}
 {{- fail "oauth.authorizationServer.openIDProvider.type (or global.identity.type) must be dex or google" -}}
 {{- end -}}
 {{- $openIDProviderIssuer := $openIDProvider.issuer -}}
@@ -179,7 +178,7 @@ platform's identity contract, and global.domain.
 {{- end -}}
 
 {{- $caFile := "" -}}
-{{- if and (eq $openIDProviderType "dex") $usesOpenIDProvider -}}
+{{- if and (eq $openIDProviderType "dex") $authorizationServer.enabled -}}
 {{- $ca := $openIDProvider.certificateAuthority.secretKeyRef -}}
 {{- if not $ca.name -}}
 {{- $ca = dict "name" (dig "ca" "secretName" "" $identity) "key" (dig "ca" "key" "" $identity | default "ca.crt") -}}
@@ -193,25 +192,8 @@ platform's identity contract, and global.domain.
 {{- $trusted := include "helm-mcp-lib.oauth.issuerList" (dict "entries" $resourceServer.trustedIssuers "values" "oauth.resourceServer.trustedIssuers" "file" "trusted-issuer" "directory" $directory) | fromJson -}}
 {{- $issuers := $trusted.issuers -}}
 {{- $sources = concat $sources $trusted.sources -}}
-{{- if and (not $issuers) (not $resourceServer.requireResourceAccessTokens) -}}
-{{- $audiences := list -}}
-{{- range concat (list $clientID) (dig "kubernetes" "audiences" list $identity) -}}
-{{- if and . (not (has . $audiences)) }}{{ $audiences = append $audiences . }}{{ end -}}
-{{- end -}}
-{{- if and $audiences $openIDProviderIssuer -}}
-{{- $entry := dict "issuer" $openIDProviderIssuer "audiences" $audiences "openIDProvider" true -}}
-{{- if eq $openIDProviderType "dex" -}}
-{{- /* Dex serves its JWKS at <issuer>/keys and signs ID tokens without a typ header. mcp-oauth does not imply the issuer host for private JWKS addresses, so it is listed. */ -}}
-{{- $_ := set $entry "jwksURI" (printf "%s/keys" (trimSuffix "/" $openIDProviderIssuer)) -}}
-{{- $_ = set $entry "acceptedTypHeaders" (list "" "JWT") -}}
-{{- $_ = set $entry "allowPrivateIPJWKSHosts" (list (urlParse $openIDProviderIssuer).hostname) -}}
-{{- with $caFile }}{{ $_ = set $entry "caFile" . }}{{ end -}}
-{{- else -}}
-{{- $_ := set $entry "jwksURI" "https://www.googleapis.com/oauth2/v3/certs" -}}
-{{- $_ = set $entry "acceptedTypHeaders" (list "JWT") -}}
-{{- end -}}
-{{- $issuers = list $entry -}}
-{{- end -}}
+{{- if and (not $resourceServer.requireResourceAccessTokens) (not $issuers) -}}
+{{- fail "oauth.resourceServer.requireResourceAccessTokens false relaxes only the tokens of oauth.resourceServer.trustedIssuers: list the issuers it applies to, or set it true" -}}
 {{- end -}}
 
 {{- $env = append $env (dict "name" "OAUTH_ISSUER" "value" $issuer) -}}
@@ -236,7 +218,7 @@ platform's identity contract, and global.domain.
 {{- fail "oauth.authorizationServer.idPAuthorizationServers requires oauth.authorizationServer.enabled: this server issues the access tokens an ID-JAG is exchanged for" -}}
 {{- end -}}
 {{- if not $issuers -}}
-{{- fail "oauth.authorizationServer.enabled false accepts only trusted issuer tokens: set oauth.resourceServer.trustedIssuers, or the OpenID Provider's issuer and client ID it is derived from" -}}
+{{- fail "oauth.authorizationServer.enabled false accepts only trusted issuer tokens: set oauth.resourceServer.trustedIssuers" -}}
 {{- end -}}
 {{- if not $resourceServer.authorizationServers -}}
 {{- fail "oauth.authorizationServer.enabled false needs oauth.resourceServer.authorizationServers: MCP clients discover the authorization server from the protected resource metadata (RFC 9728), and this server then runs none" -}}

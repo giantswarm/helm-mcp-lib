@@ -90,7 +90,6 @@ Values left empty fall back to the platform's `global` values:
 | `authorizationServer.openIDProvider.client.id` | `global.identity.clientId` (dex) |
 | `authorizationServer.openIDProvider.client.secretKeyRef` | `global.identity.existingSecret`, key `<type>-client-secret` |
 | `authorizationServer.openIDProvider.certificateAuthority.secretKeyRef` | `global.identity.ca.secretName` and `global.identity.ca.key` (dex) |
-| `resourceServer.trustedIssuers` | none by default; with `requireResourceAccessTokens: false`, `authorizationServer.openIDProvider` as an issuer marked `openIDProvider`, accepting its ID tokens for the client ID and `global.identity.kubernetes.audiences` |
 
 The trusted issuers and their CAs are trust anchors: whoever can change them can get
 tokens accepted. Set them only from the release's own values or from a GitOps-managed
@@ -110,19 +109,39 @@ Dynamic Client Registration is off by default; Client ID Metadata Documents are
 on. Enable registration explicitly for a client that needs it. MCP permits Dynamic
 Client Registration but does not require every authorization server to offer it.
 
-The platform's existing direct ID-token login is available explicitly:
+Only the issuers listed in `resourceServer.trustedIssuers` are trusted; nothing is
+derived from the OpenID Provider or `global.identity`. `requireResourceAccessTokens: false`
+relaxes only their tokens, so the chart refuses it without `trustedIssuers`. A server that still accepts the
+person's ID token, forwarded by a client such as muster, lists the OpenID Provider
+explicitly while its clients move to tokens issued for its resource:
 
 ```yaml
 oauth:
   resourceServer:
     requireResourceAccessTokens: false
+    trustedIssuers:
+      - issuer: https://dex.example.com
+        jwksURI: https://dex.example.com/keys
+        audiences: [muster]
+        openIDProvider: true
+        acceptedTypHeaders: ["", "JWT"]
+        allowPrivateIPJWKSHosts: [dex.example.com]
+        certificateAuthority:
+          secretKeyRef: {name: dex-ca, key: ca.crt}
 ```
 
-That compatibility mode accepts ID tokens the OpenID Provider issued for this server's client and
-the configured Kubernetes audiences. It does not satisfy MCP's requirement that
-bearer access tokens be issued for the MCP server. A new consumer should use the
-default and obtain a token for its resource. A chart migrating existing clients
-must choose its compatibility policy explicitly.
+An ID token's `aud` is the client ID it was issued to
+([OpenID Connect Core 1.0 section 2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken)),
+so `audiences` lists the clients whose ID tokens are accepted. Dex keeps the requesting
+client in `aud` when it adds a cross-client audience, so a forwarding client is listed
+by its own client ID. Dex ID tokens carry no `typ` or `JWT`, and Dex serves its keys at
+`<issuer>/keys`.
+
+This does not satisfy MCP's requirement that bearer access tokens be issued for the MCP
+server, nor its ban on passing a received token on: `openIDProvider` exposes the ID token
+to the server for forwarding. mcp-oauth 2.0 removes it. A new consumer uses the default
+and obtains a token for its resource, for example by exchanging an ID-JAG
+([Accepting ID-JAGs](#accepting-id-jags)).
 
 The requirements are in [MCP authorization security considerations](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/authorization/security-considerations.mdx)
 and [RFC 8707 section 2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2).
@@ -180,7 +199,7 @@ Chart keys configure mcp-oauth; they are not OAuth metadata sent on the wire.
 | `idPAuthorizationServers` | draft-ietf-oauth-identity-assertion-authz-grant section 2.1 IdP Authorization Server: the issuers whose ID-JAGs this server, as Resource Authorization Server, accepts (section 4.4.1) |
 | `accessTokenFormat` | mcp-oauth configuration name: `opaque`, or `jwt` for RFC 9068 JWT access tokens (RFC 6749 section 1.4 leaves the format to the server) |
 | `clientConfiguration` | RFC 7592 client configuration endpoint |
-| `trustedIssuers`, `jwksURI`, `openIDProvider`, `requireResourceAccessTokens` | mcp-oauth configuration names, not standardized OAuth metadata fields; `openIDProvider` marks an accepted provider ID token for application context |
+| `trustedIssuers`, `jwksURI`, `openIDProvider`, `requireResourceAccessTokens` | mcp-oauth configuration names, not standardized OAuth metadata fields; `openIDProvider` accepts the issuer's ID tokens as bearer tokens and exposes them for forwarding |
 | `secretKeyRef`, `configMapKeyRef` | Kubernetes key references in the release namespace |
 
 The supported OpenID Provider types are Dex and Google. Google has a fixed issuer;

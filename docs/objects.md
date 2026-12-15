@@ -192,9 +192,10 @@ The library always adds what every pod needs:
 - egress to DNS, the `kube-dns`, `coredns` and `k8s-dns-node-cache` pods in
   `kube-system` on 53 and 1053, through Cilium's DNS proxy in the Cilium policy, so
   `toFQDNs` rules resolve;
-- in the Cilium policy, ingress from the `host` and `remote-node` entities on the
-  container port named `http`, where the kubelet's probes come from: a server's
-  probes are served on that port. A NetworkPolicy does not select the node.
+- in the Cilium policy, ingress from the `host` entity on the container port named
+  `http`: the kubelet probes a pod from its own node, and a server's probes are served
+  on that port. `remote-node` (other nodes and their host-network pods) is not
+  admitted. A NetworkPolicy does not select the node.
 
 The default `ingress` admits the platform's callers: muster and agentgateway in the
 release namespace on the container port named `http`, and alloy-metrics in
