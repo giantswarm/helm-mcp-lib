@@ -192,6 +192,9 @@ platform's identity contract, and global.domain.
 {{- $trusted := include "helm-mcp-lib.oauth.issuerList" (dict "entries" $resourceServer.trustedIssuers "values" "oauth.resourceServer.trustedIssuers" "file" "trusted-issuer" "directory" $directory) | fromJson -}}
 {{- $issuers := $trusted.issuers -}}
 {{- $sources = concat $sources $trusted.sources -}}
+{{- if and (not $resourceServer.requireResourceAccessTokens) (not $issuers) -}}
+{{- fail "oauth.resourceServer.requireResourceAccessTokens false relaxes only the tokens of oauth.resourceServer.trustedIssuers: list the issuers it applies to, or set it true" -}}
+{{- end -}}
 
 {{- $env = append $env (dict "name" "OAUTH_ISSUER" "value" $issuer) -}}
 {{- with $resourceServer.resource -}}

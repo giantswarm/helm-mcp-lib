@@ -449,7 +449,7 @@
                 },
                 "requireResourceAccessTokens": {
                     "type": "boolean",
-                    "description": "Require access tokens issued for this protected resource (OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS, MCP authorization, RFC 8707). False accepts a trusted issuer's token whose audiences do not name the resource, such as an ID token through an openIDProvider entry; that does not meet MCP's resource audience binding.",
+                    "description": "Require access tokens issued for this protected resource (OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS, MCP authorization, RFC 8707). False accepts a token of trustedIssuers whose audiences do not name the resource, such as an ID token through an openIDProvider entry, and is refused without trustedIssuers; that does not meet MCP's resource audience binding.",
                     "default": true
                 },
                 "resource": {

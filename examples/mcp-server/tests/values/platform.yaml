@@ -1,6 +1,3 @@
-oauth:
-  resourceServer:
-    requireResourceAccessTokens: false
 global:
   domain: example.com
   identity:

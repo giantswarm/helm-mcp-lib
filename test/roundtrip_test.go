@@ -219,7 +219,7 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 	})
 
 	t.Run("resource binding is the default", func(t *testing.T) {
-		setEnv(t, render(t, helm, "google.yaml", "--set", "oauth.resourceServer.requireResourceAccessTokens=true"), cluster)
+		setEnv(t, render(t, helm, "google.yaml"), cluster)
 		settings, err := oauthconfig.SettingsFromEnv()
 		require.NoError(t, err)
 		require.True(t, settings.Server.RequireResourceAccessTokens)

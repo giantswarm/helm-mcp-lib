@@ -110,7 +110,8 @@ on. Enable registration explicitly for a client that needs it. MCP permits Dynam
 Client Registration but does not require every authorization server to offer it.
 
 Only the issuers listed in `resourceServer.trustedIssuers` are trusted; nothing is
-derived from the OpenID Provider or `global.identity`. A server that still accepts the
+derived from the OpenID Provider or `global.identity`. `requireResourceAccessTokens: false`
+relaxes only their tokens, so the chart refuses it without `trustedIssuers`. A server that still accepts the
 person's ID token, forwarded by a client such as muster, lists the OpenID Provider
 explicitly while its clients move to tokens issued for its resource:
 

@@ -26,7 +26,7 @@ tests:
             - name: OAUTH_ISSUER
               value: https://r-mcp-server.example.com
             - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
-              value: "false"
+              value: "true"
             - name: OAUTH_PROVIDER
               value: dex
             - name: OAUTH_DEX_ISSUER_URL
@@ -223,7 +223,7 @@ tests:
             - name: OAUTH_ISSUER
               value: https://mcp.example.com/
             - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
-              value: "false"
+              value: "true"
             - name: OAUTH_PROVIDER
               value: google
             - name: OAUTH_GOOGLE_CLIENT_ID
@@ -437,20 +437,14 @@ tests:
       - failedTemplate:
           errorMessage: oauth.authorizationServer.openIDProvider.scopes and connectorID apply to dex only
 
-  - it: trusts no issuer that trustedIssuers does not list, with resource access tokens not required
+  - it: refuses requireResourceAccessTokens false without trustedIssuers
     values:
       - values/platform.yaml
+    set:
+      oauth.resourceServer.requireResourceAccessTokens: false
     asserts:
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: OAUTH_TRUSTED_ISSUERS
-          any: true
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
-            value: "false"
+      - failedTemplate:
+          errorMessage: "oauth.resourceServer.requireResourceAccessTokens false relaxes only the tokens of oauth.resourceServer.trustedIssuers: list the issuers it applies to, or set it true"
 
   - it: renders the defaults without an oauth key
     set:
