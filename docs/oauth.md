@@ -56,12 +56,27 @@ random bytes in the Secret `<fullname>-oauth-encryption-key`, entry
 
 ## Valkey storage
 
-With `authorizationServer.storage.type` valkey, the server keeps its tokens,
-clients and third-party grants under `storage.valkey.keyPrefix`. Servers that
-share one Valkey each need their own prefix, and their own ACL user in
-`storage.valkey.username`, allowed only the keys under that prefix (`~<prefix>*`).
-The default user and the default prefix `mcp:` suit a Valkey that holds one
-server only.
+With `oauth.authorizationServer.storage.type: valkey`, set the connection's
+ACL username in `oauth.authorizationServer.storage.valkey.username` and its
+password in `oauth.authorizationServer.storage.valkey.password.secretKeyRef`.
+Set `oauth.authorizationServer.storage.valkey.keyPrefix` to the literal prefix
+for mcp-oauth's stored keys, including tokens, clients and any third-party
+grants stored through the same backend. Empty settings omit the corresponding
+environment variables. Without overrides, mcp-oauth uses Valkey's `default`
+user and the `mcp:` prefix.
+
+On shared Valkey, provision a separate ACL user and a non-overlapping prefix
+per server. Use a prefix without glob characters. For example, use
+`agent-platform:skill-manager:` with
+the Valkey ACL key pattern `~agent-platform:skill-manager:*`. Valkey enforces
+the key and command permissions configured on that user. A user allowed to run
+`SCAN` can still list key names outside its prefix. Keep TLS enabled when the
+Valkey endpoint supports it.
+
+Replicas of the same server must use the same prefix. Keep the existing
+prefix when changing the ACL user. If you also change the prefix, migrate
+the existing keys before the rollout or expect clients and users to register
+or authorize again. Helm does not provision ACL users or migrate keys.
 
 ## Platform defaults
 

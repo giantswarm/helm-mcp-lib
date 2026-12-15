@@ -489,7 +489,7 @@ tests:
             name: OAUTH_ENABLE_CLIENT_ID_METADATA_DOCUMENTS
             value: "false"
 
-  - it: a nested override keeps its siblings' defaults
+  - it: keeps Valkey defaults and allows envFrom to supply the username and prefix
     values:
       - values/platform.yaml
     set:
@@ -498,22 +498,30 @@ tests:
         type: valkey
         valkey:
           address: valkey:6379
+      extraEnvFrom:
+        - configMapRef:
+            name: valkey-settings
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: OAUTH_VALKEY_TLS
             value: "true"
-      - contains:
+      - notContains:
           path: spec.template.spec.containers[0].env
+          any: true
           content:
             name: OAUTH_VALKEY_KEY_PREFIX
-            value: "mcp:"
       - notContains:
           path: spec.template.spec.containers[0].env
           any: true
           content:
             name: OAUTH_VALKEY_USERNAME
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            configMapRef:
+              name: valkey-settings
       - contains:
           path: spec.template.spec.volumes[0].projected.sources
           content:

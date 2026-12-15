@@ -301,9 +301,9 @@
                                 },
                                 "keyPrefix": {
                                     "type": "string",
-                                    "description": "Prefix of every key the server writes (OAUTH_VALKEY_KEY_PREFIX): its tokens, clients and third-party grants. Servers sharing one Valkey each need their own.",
-                                    "minLength": 1,
-                                    "default": "mcp:"
+                                    "description": "Literal prefix for mcp-oauth storage keys (OAUTH_VALKEY_KEY_PREFIX). Empty omits the variable. mcp-oauth defaults to mcp:.",
+                                    "pattern": "^[^*?\\[\\]\\\\]*$",
+                                    "default": ""
                                 },
                                 "password": {
                                     "type": "object",
@@ -327,7 +327,7 @@
                                 },
                                 "username": {
                                     "type": "string",
-                                    "description": "Valkey ACL user (OAUTH_VALKEY_USERNAME), allowed only the keys under keyPrefix. Empty uses the default user.",
+                                    "description": "Valkey ACL username (OAUTH_VALKEY_USERNAME). Empty omits the variable. mcp-oauth uses Valkey's default user when no username is supplied.",
                                     "default": ""
                                 }
                             }
