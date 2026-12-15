@@ -110,7 +110,7 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		require.NotNil(t, settings.Dex.RootCAs)
 		require.Len(t, settings.TrustedIssuers, 1)
 		require.Equal(t, "https://dex.example.com", settings.TrustedIssuers[0].Issuer)
-		require.Equal(t, []string{"mcp", "kubernetes"}, settings.TrustedIssuers[0].AllowedAudiences)
+		require.Equal(t, []string{"mcp"}, settings.TrustedIssuers[0].AllowedAudiences, "global.identity.kubernetes.audiences is not trusted")
 		require.True(t, settings.TrustedIssuers[0].OpenIDProvider)
 		require.NotNil(t, settings.TrustedIssuers[0].RootCAs)
 		require.True(t, settings.Server.EnableClientIDMetadataDocuments)
@@ -211,7 +211,7 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 	})
 
 	t.Run("resource binding is the default", func(t *testing.T) {
-		setEnv(t, render(t, helm, "google.yaml", "--set", "oauth.resourceServer.requireResourceAccessTokens=true"), cluster)
+		setEnv(t, render(t, helm, "google.yaml", "--set", "oauth.resourceServer.requireResourceAccessTokens=true", "--set-json", "oauth.resourceServer.trustedAudiences=[]"), cluster)
 		settings, err := oauthconfig.SettingsFromEnv()
 		require.NoError(t, err)
 		require.True(t, settings.Server.RequireResourceAccessTokens)

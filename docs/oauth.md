@@ -90,7 +90,8 @@ Values left empty fall back to the platform's `global` values:
 | `authorizationServer.openIDProvider.client.id` | `global.identity.clientId` (dex) |
 | `authorizationServer.openIDProvider.client.secretKeyRef` | `global.identity.existingSecret`, key `<type>-client-secret` |
 | `authorizationServer.openIDProvider.certificateAuthority.secretKeyRef` | `global.identity.ca.secretName` and `global.identity.ca.key` (dex) |
-| `resourceServer.trustedIssuers` | none by default; with `requireResourceAccessTokens: false`, `authorizationServer.openIDProvider` as an issuer marked `openIDProvider`, accepting its ID tokens for the client ID and `global.identity.kubernetes.audiences` |
+| `resourceServer.trustedIssuers` | none by default; with `requireResourceAccessTokens: false`, `authorizationServer.openIDProvider` as an issuer marked `openIDProvider`, accepting its ID tokens issued to `resourceServer.trustedAudiences` |
+| `resourceServer.trustedAudiences` | `global.identity.clientId`, else none: no ID token is accepted |
 
 The trusted issuers and their CAs are trust anchors: whoever can change them can get
 tokens accepted. Set them only from the release's own values or from a GitOps-managed
@@ -116,10 +117,17 @@ The platform's existing direct ID-token login is available explicitly:
 oauth:
   resourceServer:
     requireResourceAccessTokens: false
+    trustedAudiences: [muster]
 ```
 
-That compatibility mode accepts ID tokens the OpenID Provider issued for this server's client and
-the configured Kubernetes audiences. It does not satisfy MCP's requirement that
+That compatibility mode accepts ID tokens the OpenID Provider issued to the clients in
+`trustedAudiences`: an ID token's `aud` is the client ID it was issued to
+([OpenID Connect Core 1.0 section 2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken)).
+Without `trustedAudiences` it accepts those of `global.identity.clientId`, the platform's
+sign-in client, and without either it accepts none. A client that forwards the person's ID
+token, such as muster, is listed by its own client ID: Dex keeps the requesting client in
+`aud` when it adds a cross-client audience. The server's own client ID is not trusted by
+default, since no client is meant to hold an ID token issued to it. It does not satisfy MCP's requirement that
 bearer access tokens be issued for the MCP server. A new consumer should use the
 default and obtain a token for its resource. A chart migrating existing clients
 must choose its compatibility policy explicitly.
@@ -180,7 +188,7 @@ Chart keys configure mcp-oauth; they are not OAuth metadata sent on the wire.
 | `idPAuthorizationServers` | draft-ietf-oauth-identity-assertion-authz-grant section 2.1 IdP Authorization Server: the issuers whose ID-JAGs this server, as Resource Authorization Server, accepts (section 4.4.1) |
 | `accessTokenFormat` | mcp-oauth configuration name: `opaque`, or `jwt` for RFC 9068 JWT access tokens (RFC 6749 section 1.4 leaves the format to the server) |
 | `clientConfiguration` | RFC 7592 client configuration endpoint |
-| `trustedIssuers`, `jwksURI`, `openIDProvider`, `requireResourceAccessTokens` | mcp-oauth configuration names, not standardized OAuth metadata fields; `openIDProvider` marks an accepted provider ID token for application context |
+| `trustedIssuers`, `trustedAudiences`, `jwksURI`, `openIDProvider`, `requireResourceAccessTokens` | mcp-oauth configuration names, not standardized OAuth metadata fields; `openIDProvider` marks an accepted provider ID token for application context |
 | `secretKeyRef`, `configMapKeyRef` | Kubernetes key references in the release namespace |
 
 The supported OpenID Provider types are Dex and Google. Google has a fixed issuer;

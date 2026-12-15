@@ -54,6 +54,7 @@ resourceServer:
   additionalResources: []
   authorizationServers: []
   trustedIssuers: []
+  trustedAudiences: []
   requireResourceAccessTokens: true
 authorizationServer:
   enabled: true
@@ -193,9 +194,13 @@ platform's identity contract, and global.domain.
 {{- $trusted := include "helm-mcp-lib.oauth.issuerList" (dict "entries" $resourceServer.trustedIssuers "values" "oauth.resourceServer.trustedIssuers" "file" "trusted-issuer" "directory" $directory) | fromJson -}}
 {{- $issuers := $trusted.issuers -}}
 {{- $sources = concat $sources $trusted.sources -}}
+{{- if and $resourceServer.trustedAudiences (or $issuers $resourceServer.requireResourceAccessTokens) -}}
+{{- fail "oauth.resourceServer.trustedAudiences applies only with requireResourceAccessTokens false and no trustedIssuers: list the audiences in the OpenID Provider's trustedIssuers entry instead" -}}
+{{- end -}}
 {{- if and (not $issuers) (not $resourceServer.requireResourceAccessTokens) -}}
+{{- /* The client IDs whose ID tokens the OpenID Provider issued are accepted as bearer tokens: trustedAudiences, else the platform's sign-in client, global.identity.clientId. Dex adds the requesting client to aud even when a cross-client audience is requested, so that client ID matches every token it forwards. */ -}}
 {{- $audiences := list -}}
-{{- range concat (list $clientID) (dig "kubernetes" "audiences" list $identity) -}}
+{{- range $resourceServer.trustedAudiences | default (list (dig "clientId" "" $identity)) -}}
 {{- if and . (not (has . $audiences)) }}{{ $audiences = append $audiences . }}{{ end -}}
 {{- end -}}
 {{- if and $audiences $openIDProviderIssuer -}}
@@ -236,7 +241,7 @@ platform's identity contract, and global.domain.
 {{- fail "oauth.authorizationServer.idPAuthorizationServers requires oauth.authorizationServer.enabled: this server issues the access tokens an ID-JAG is exchanged for" -}}
 {{- end -}}
 {{- if not $issuers -}}
-{{- fail "oauth.authorizationServer.enabled false accepts only trusted issuer tokens: set oauth.resourceServer.trustedIssuers, or the OpenID Provider's issuer and client ID it is derived from" -}}
+{{- fail "oauth.authorizationServer.enabled false accepts only trusted issuer tokens: set oauth.resourceServer.trustedIssuers, or the OpenID Provider's issuer with oauth.resourceServer.trustedAudiences (or global.identity.clientId)" -}}
 {{- end -}}
 {{- if not $resourceServer.authorizationServers -}}
 {{- fail "oauth.authorizationServer.enabled false needs oauth.resourceServer.authorizationServers: MCP clients discover the authorization server from the protected resource metadata (RFC 9728), and this server then runs none" -}}

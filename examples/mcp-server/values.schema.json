@@ -4206,9 +4206,19 @@
                             "description": "The main protected resource, by its full URL (OAUTH_RESOURCE, RFC 8707), normally the MCP endpoint URL. Empty uses the issuer.",
                             "default": ""
                         },
+                        "trustedAudiences": {
+                            "type": "array",
+                            "description": "Client IDs whose ID tokens from authorizationServer.openIDProvider are accepted as bearer tokens, rendered as the provider's OAUTH_TRUSTED_ISSUERS entry marked openIDProvider (mcp-oauth TrustedAudiences). An ID token's aud is the client ID it was issued to (OpenID Connect Core 1.0 section 2). Empty uses global.identity.clientId, else accepts no ID tokens. Only with requireResourceAccessTokens false and no trustedIssuers: accepting ID tokens as bearer tokens does not meet MCP's resource audience binding.",
+                            "items": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "default": [],
+                            "uniqueItems": true
+                        },
                         "trustedIssuers": {
                             "type": "array",
-                            "description": "Explicit JWT trust anchors (OAUTH_TRUSTED_ISSUERS), set only by installation administrators. With requireResourceAccessTokens true, accepted access-token audiences must name the protected resource. With false and an empty list, derive ID-token compatibility for authorizationServer.openIDProvider from its client ID and global.identity.kubernetes.audiences.",
+                            "description": "Explicit JWT trust anchors (OAUTH_TRUSTED_ISSUERS), set only by installation administrators. With requireResourceAccessTokens true, accepted access-token audiences must name the protected resource. With false and an empty list, the OpenID Provider is trusted for the ID tokens of trustedAudiences.",
                             "items": {
                                 "$ref": "#/$defs/oauth.schema.json/$defs/trustedIssuer"
                             },
