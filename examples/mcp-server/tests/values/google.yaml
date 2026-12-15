@@ -1,7 +1,6 @@
 oauth:
   resourceServer:
     requireResourceAccessTokens: false
-    trustedAudiences: [mcp.apps.googleusercontent.com]
   authorizationServer:
     issuer: https://mcp.example.com/
     openIDProvider:

@@ -3876,7 +3876,7 @@
                         },
                         "openIDProvider": {
                             "type": "boolean",
-                            "description": "True for the OpenID Provider people sign in with, whose bearers are their ID tokens."
+                            "description": "Accept this issuer's ID tokens as bearer tokens and expose them to the server as the person's ID token, for forwarding (mcp-oauth TrustedIssuer.OpenIDProvider). Needs requireResourceAccessTokens false and acceptedTypHeaders without at+jwt. MCP forbids both accepting a token not issued for the resource and passing it on; mcp-oauth 2.0 removes this."
                         },
                         "subjectClaim": {
                             "type": "string",
@@ -4198,7 +4198,7 @@
                         },
                         "requireResourceAccessTokens": {
                             "type": "boolean",
-                            "description": "Require access tokens issued for this protected resource (OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS, MCP authorization, RFC 8707). Set false only for explicit ID-token compatibility; that mode does not meet MCP resource audience binding requirements.",
+                            "description": "Require access tokens issued for this protected resource (OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS, MCP authorization, RFC 8707). False accepts a trusted issuer's token whose audiences do not name the resource, such as an ID token through an openIDProvider entry; that does not meet MCP's resource audience binding.",
                             "default": true
                         },
                         "resource": {
@@ -4206,19 +4206,9 @@
                             "description": "The main protected resource, by its full URL (OAUTH_RESOURCE, RFC 8707), normally the MCP endpoint URL. Empty uses the issuer.",
                             "default": ""
                         },
-                        "trustedAudiences": {
-                            "type": "array",
-                            "description": "Client IDs whose ID tokens from authorizationServer.openIDProvider are accepted as bearer tokens, rendered as the provider's OAUTH_TRUSTED_ISSUERS entry marked openIDProvider (mcp-oauth TrustedAudiences). An ID token's aud is the client ID it was issued to (OpenID Connect Core 1.0 section 2). Empty uses global.identity.clientId, else accepts no ID tokens. Only with requireResourceAccessTokens false and no trustedIssuers: accepting ID tokens as bearer tokens does not meet MCP's resource audience binding.",
-                            "items": {
-                                "type": "string",
-                                "minLength": 1
-                            },
-                            "default": [],
-                            "uniqueItems": true
-                        },
                         "trustedIssuers": {
                             "type": "array",
-                            "description": "Explicit JWT trust anchors (OAUTH_TRUSTED_ISSUERS), set only by installation administrators. With requireResourceAccessTokens true, accepted access-token audiences must name the protected resource. With false and an empty list, the OpenID Provider is trusted for the ID tokens of trustedAudiences.",
+                            "description": "The issuers whose JWTs are accepted as bearer tokens (OAUTH_TRUSTED_ISSUERS): trust anchors, set only by installation administrators. Nothing is trusted that is not listed here. With requireResourceAccessTokens true, an accepted token's audiences must also name the protected resource.",
                             "items": {
                                 "$ref": "#/$defs/oauth.schema.json/$defs/trustedIssuer"
                             },

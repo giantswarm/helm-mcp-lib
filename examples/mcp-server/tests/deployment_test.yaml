@@ -25,8 +25,6 @@ tests:
                   fieldPath: spec.nodeName
             - name: OAUTH_ISSUER
               value: https://r-mcp-server.example.com
-            - name: OAUTH_TRUSTED_ISSUERS
-              value: '[{"acceptedTypHeaders":["","JWT"],"allowPrivateIPJWKSHosts":["dex.example.com"],"audiences":["mcp"],"caFile":"/etc/mcp-oauth/openid-provider-ca.crt","issuer":"https://dex.example.com","jwksURI":"https://dex.example.com/keys","openIDProvider":true}]'
             - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
               value: "false"
             - name: OAUTH_PROVIDER
@@ -224,8 +222,6 @@ tests:
                   fieldPath: spec.nodeName
             - name: OAUTH_ISSUER
               value: https://mcp.example.com/
-            - name: OAUTH_TRUSTED_ISSUERS
-              value: '[{"acceptedTypHeaders":["JWT"],"audiences":["mcp.apps.googleusercontent.com"],"issuer":"https://accounts.google.com","jwksURI":"https://www.googleapis.com/oauth2/v3/certs","openIDProvider":true}]'
             - name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
               value: "false"
             - name: OAUTH_PROVIDER
@@ -441,62 +437,20 @@ tests:
       - failedTemplate:
           errorMessage: oauth.authorizationServer.openIDProvider.scopes and connectorID apply to dex only
 
-  - it: trustedAudiences replaces global.identity.clientId in the OpenID Provider's entry
+  - it: trusts no issuer that trustedIssuers does not list, with resource access tokens not required
     values:
       - values/platform.yaml
-    set:
-      oauth.resourceServer.trustedAudiences: [muster, dex-k8s-authenticator]
-    asserts:
-      - contains:
-          path: spec.template.spec.containers[0].env
-          content:
-            name: OAUTH_TRUSTED_ISSUERS
-            value: '[{"acceptedTypHeaders":["","JWT"],"allowPrivateIPJWKSHosts":["dex.example.com"],"audiences":["muster","dex-k8s-authenticator"],"caFile":"/etc/mcp-oauth/openid-provider-ca.crt","issuer":"https://dex.example.com","jwksURI":"https://dex.example.com/keys","openIDProvider":true}]'
-
-  - it: accepts no ID tokens without trustedAudiences or global.identity.clientId
-    set:
-      oauth:
-        resourceServer:
-          requireResourceAccessTokens: false
-        authorizationServer:
-          issuer: https://mcp.example.com
-          openIDProvider:
-            issuer: https://dex.example.com
-            client:
-              id: mcp
-              secretKeyRef:
-                name: idp
     asserts:
       - notContains:
           path: spec.template.spec.containers[0].env
           content:
             name: OAUTH_TRUSTED_ISSUERS
           any: true
-
-  - it: refuses trustedAudiences with requireResourceAccessTokens
-    values:
-      - values/platform.yaml
-    set:
-      oauth.resourceServer:
-        requireResourceAccessTokens: true
-        trustedAudiences: [muster]
-    asserts:
-      - failedTemplate:
-          errorMessage: "oauth.resourceServer.trustedAudiences applies only with requireResourceAccessTokens false and no trustedIssuers: list the audiences in the OpenID Provider's trustedIssuers entry instead"
-
-  - it: refuses trustedAudiences with explicit trustedIssuers
-    values:
-      - values/platform.yaml
-    set:
-      oauth.resourceServer:
-        trustedAudiences: [muster]
-        trustedIssuers:
-          - issuer: https://issuer.example.com
-            jwksURI: https://issuer.example.com/jwks
-            audiences: [https://mcp.example.com]
-    asserts:
-      - failedTemplate:
-          errorMessage: "oauth.resourceServer.trustedAudiences applies only with requireResourceAccessTokens false and no trustedIssuers: list the audiences in the OpenID Provider's trustedIssuers entry instead"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_REQUIRE_RESOURCE_ACCESS_TOKENS
+            value: "false"
 
   - it: renders the defaults without an oauth key
     set:
