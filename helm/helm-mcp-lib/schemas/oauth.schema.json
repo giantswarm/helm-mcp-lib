@@ -299,6 +299,12 @@
                                     "description": "host:port (OAUTH_VALKEY_ADDR); required with type valkey.",
                                     "default": ""
                                 },
+                                "keyPrefix": {
+                                    "type": "string",
+                                    "description": "Literal prefix for mcp-oauth storage keys (OAUTH_VALKEY_KEY_PREFIX). Empty omits the variable. mcp-oauth defaults to mcp:.",
+                                    "pattern": "^[^*?\\[\\]\\\\]*$",
+                                    "default": ""
+                                },
                                 "password": {
                                     "type": "object",
                                     "description": "The Valkey password.",
@@ -318,6 +324,11 @@
                                     "type": "boolean",
                                     "description": "Connect with TLS (OAUTH_VALKEY_TLS).",
                                     "default": true
+                                },
+                                "username": {
+                                    "type": "string",
+                                    "description": "Valkey ACL username (OAUTH_VALKEY_USERNAME). Empty omits the variable. mcp-oauth uses Valkey's default user when no username is supplied.",
+                                    "default": ""
                                 }
                             }
                         }

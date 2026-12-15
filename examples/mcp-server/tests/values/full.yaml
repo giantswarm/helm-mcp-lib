@@ -49,7 +49,9 @@ oauth:
       type: valkey
       valkey:
         address: valkey.example.svc:6379
+        keyPrefix: "agent-platform:mcp-server:"
         tls: false
+        username: mcp-server
         password:
           secretKeyRef:
             name: valkey

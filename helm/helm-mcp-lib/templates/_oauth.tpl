@@ -92,7 +92,9 @@ authorizationServer:
     type: memory
     valkey:
       address: ""
+      keyPrefix: ""
       tls: true
+      username: ""
       password:
         secretKeyRef:
           name: ""
@@ -317,7 +319,13 @@ platform's identity contract, and global.domain.
 {{- $env = append $env (dict "name" "OAUTH_STORAGE_BACKEND" "value" $storage.type) -}}
 {{- if eq $storage.type "valkey" -}}
 {{- $env = append $env (dict "name" "OAUTH_VALKEY_ADDR" "value" (required "oauth.authorizationServer.storage.valkey.address is required with storage type valkey" $storage.valkey.address)) -}}
+{{- with $storage.valkey.keyPrefix -}}
+{{- $env = append $env (dict "name" "OAUTH_VALKEY_KEY_PREFIX" "value" .) -}}
+{{- end -}}
 {{- $env = append $env (dict "name" "OAUTH_VALKEY_TLS" "value" (printf "%t" $storage.valkey.tls)) -}}
+{{- with $storage.valkey.username -}}
+{{- $env = append $env (dict "name" "OAUTH_VALKEY_USERNAME" "value" .) -}}
+{{- end -}}
 {{- with $storage.valkey.password.secretKeyRef -}}
 {{- if .name -}}
 {{- $sources = append $sources (dict "secret" (dict "name" .name "items" (list (dict "key" (required "oauth.authorizationServer.storage.valkey.password.secretKeyRef.key is required with its name" .key) "path" "valkey-password")))) -}}
