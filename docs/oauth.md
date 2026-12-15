@@ -54,6 +54,15 @@ random bytes in the Secret `<fullname>-oauth-encryption-key`, entry
   offline and applied, set `encryptionKey.secretKeyRef` to a Secret managed outside
   the chart.
 
+## Valkey storage
+
+With `authorizationServer.storage.type` valkey, the server keeps its tokens,
+clients and third-party grants under `storage.valkey.keyPrefix`. Servers that
+share one Valkey each need their own prefix, and their own ACL user in
+`storage.valkey.username`, allowed only the keys under that prefix (`~<prefix>*`).
+The default user and the default prefix `mcp:` suit a Valkey that holds one
+server only.
+
 ## Platform defaults
 
 Values left empty fall back to the platform's `global` values:

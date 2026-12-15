@@ -299,6 +299,12 @@
                                     "description": "host:port (OAUTH_VALKEY_ADDR); required with type valkey.",
                                     "default": ""
                                 },
+                                "keyPrefix": {
+                                    "type": "string",
+                                    "description": "Prefix of every key the server writes (OAUTH_VALKEY_KEY_PREFIX): its tokens, clients and third-party grants. Servers sharing one Valkey each need their own.",
+                                    "minLength": 1,
+                                    "default": "mcp:"
+                                },
                                 "password": {
                                     "type": "object",
                                     "description": "The Valkey password.",
@@ -318,6 +324,11 @@
                                     "type": "boolean",
                                     "description": "Connect with TLS (OAUTH_VALKEY_TLS).",
                                     "default": true
+                                },
+                                "username": {
+                                    "type": "string",
+                                    "description": "Valkey ACL user (OAUTH_VALKEY_USERNAME), allowed only the keys under keyPrefix. Empty uses the default user.",
+                                    "default": ""
                                 }
                             }
                         }

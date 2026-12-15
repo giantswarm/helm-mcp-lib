@@ -148,6 +148,8 @@ func TestSettingsFromEnvLoadsTheRenderedChart(t *testing.T) {
 		require.NotNil(t, settings.Valkey)
 		require.Equal(t, "valkey.example.svc:6379", settings.Valkey.Address)
 		require.Equal(t, "valkey-password", settings.Valkey.Password)
+		require.Equal(t, "mcp-server", settings.Valkey.Username)
+		require.Equal(t, "agent-platform:mcp-server:", settings.Valkey.KeyPrefix)
 		require.Nil(t, settings.Valkey.TLS)
 
 		require.NotNil(t, settings.Encryptor)

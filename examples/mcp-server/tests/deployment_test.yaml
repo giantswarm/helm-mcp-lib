@@ -149,8 +149,12 @@ tests:
               value: valkey
             - name: OAUTH_VALKEY_ADDR
               value: valkey.example.svc:6379
+            - name: OAUTH_VALKEY_KEY_PREFIX
+              value: "agent-platform:mcp-server:"
             - name: OAUTH_VALKEY_TLS
               value: "false"
+            - name: OAUTH_VALKEY_USERNAME
+              value: mcp-server
             - name: OAUTH_VALKEY_PASSWORD_FILE
               value: /etc/mcp-oauth/valkey-password
             - name: OAUTH_ENCRYPTION_KEY_FILE
@@ -500,6 +504,16 @@ tests:
           content:
             name: OAUTH_VALKEY_TLS
             value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_VALKEY_KEY_PREFIX
+            value: "mcp:"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: OAUTH_VALKEY_USERNAME
       - contains:
           path: spec.template.spec.volumes[0].projected.sources
           content:
