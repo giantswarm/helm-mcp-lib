@@ -102,6 +102,9 @@ schema references at its root ([docs/schema.md](schema.md)).
 
 Each of `httpRoute.rules`, with its `matches` and `filters` as in `helm create`, sends
 requests to the Service's `http` port; the library adds the `backendRefs`.
+When `service.mcpPort` is set and a default policy is enabled, an HTTPRoute
+served by agentgateway also needs an ingress rule allowing agentgateway on
+`http`. Add it through values or the policy template's dict form.
 To expose a dedicated MCP listener through a Gateway, define a chart-owned
 HTTPRoute with an MCP rule that targets `service.mcpPort`.
 Without its own `parentRefs` it attaches to the platform's Gateway,

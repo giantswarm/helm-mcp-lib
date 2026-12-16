@@ -295,10 +295,15 @@ func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
 			args := append(base, tc.args...)
 			if tc.want == "" {
 				deployment := decodeObjects(t, run(t, helm, args...))["Deployment"]
-				containers := objectField[[]any](t, deployment, "spec", "template", "spec", tc.container)
+				pod := objectField[map[string]any](t, deployment, "spec", "template", "spec")
+				containers := objectField[[]any](t, pod, tc.container)
 				require.NotEmpty(t, containers)
 				require.Contains(t, objectField[[]any](t, containers[len(containers)-1], "ports"),
 					map[string]any{"name": "other", "containerPort": 8081, "protocol": tc.protocol})
+				serverContainers := objectField[[]any](t, pod, "containers")
+				require.NotEmpty(t, serverContainers)
+				require.Contains(t, objectField[[]any](t, serverContainers[0], "ports"),
+					map[string]any{"name": "mcp", "containerPort": 8081, "protocol": "TCP"})
 				return
 			}
 			command := exec.CommandContext(t.Context(), helm, args...)
