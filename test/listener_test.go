@@ -348,9 +348,12 @@ func TestPolicyDictAppendsComputedRules(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			args := []string{"--namespace", "release-ns",
 				"--set", "oauth.enabled=false,networkPolicy.enabled=true,service.mcpPort=8081",
-				"--set-json", `networkPolicy.egress=[{"ports":[{"port":443}]}]`,
-				"--set-json", `ciliumNetworkPolicy.egress=[{"toEntities":["kube-apiserver"]}]`,
 				"--show-only", "templates/networkpolicy.yaml", "--show-only", "templates/ciliumnetworkpolicy.yaml"}
+			if tc.name != "with default ingress" {
+				args = append(args,
+					"--set-json", `networkPolicy.egress=[{"ports":[{"port":443}]}]`,
+					"--set-json", `ciliumNetworkPolicy.egress=[{"toEntities":["kube-apiserver"]}]`)
+			}
 			args = append(args, tc.ingressArgs...)
 			out := run(t, helm, append([]string{"template", "r", consumer}, args...)...)
 			got := decodeObjects(t, out)
@@ -377,14 +380,16 @@ func TestPolicyDictAppendsComputedRules(t *testing.T) {
 			require.Equal(t, append(ciliumIngress, map[string]any{
 				"fromEndpoints": []any{ciliumPeer}, "toPorts": []any{map[string]any{"ports": mcpPorts}},
 			}), objectField[[]any](t, got["CiliumNetworkPolicy"], "spec", "ingress"))
-			require.Equal(t, append(objectField[[]any](t, baseline["NetworkPolicy"], "spec", "egress"),
-				map[string]any{"ports": []any{map[string]any{"port": 443}}},
-				map[string]any{"to": []any{peer}},
-			), objectField[[]any](t, got["NetworkPolicy"], "spec", "egress"))
-			require.Equal(t, append(objectField[[]any](t, baseline["CiliumNetworkPolicy"], "spec", "egress"),
-				map[string]any{"toEntities": []any{"kube-apiserver"}},
-				map[string]any{"toEndpoints": []any{ciliumPeer}},
-			), objectField[[]any](t, got["CiliumNetworkPolicy"], "spec", "egress"))
+			networkEgress := objectField[[]any](t, baseline["NetworkPolicy"], "spec", "egress")
+			ciliumEgress := objectField[[]any](t, baseline["CiliumNetworkPolicy"], "spec", "egress")
+			if tc.name != "with default ingress" {
+				networkEgress = append(networkEgress, map[string]any{"ports": []any{map[string]any{"port": 443}}})
+				ciliumEgress = append(ciliumEgress, map[string]any{"toEntities": []any{"kube-apiserver"}})
+			}
+			require.Equal(t, append(networkEgress, map[string]any{"to": []any{peer}}),
+				objectField[[]any](t, got["NetworkPolicy"], "spec", "egress"))
+			require.Equal(t, append(ciliumEgress, map[string]any{"toEndpoints": []any{ciliumPeer}}),
+				objectField[[]any](t, got["CiliumNetworkPolicy"], "spec", "egress"))
 		})
 	}
 }
