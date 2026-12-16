@@ -16,6 +16,17 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: httpRoute.parentRefs (or global.gatewayApi.parentRefs) is required when httpRoute.enabled is true
+  - it: rejects a dedicated backend port when the Service only has a shared HTTP port
+    set:
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+        rules:
+          - backendPort: 8081
+    asserts:
+      - failedTemplate:
+          errorMessage: httpRoute.rules[0].backendPort must match service.port or service.mcpPort
   - it: routes every path to the Service's http port
     set:
       httpRoute:

@@ -100,15 +100,38 @@ schema references at its root ([docs/schema.md](schema.md)).
 
 ## HTTPRoute
 
-Each of `httpRoute.rules`, with its `matches` and `filters` as in `helm create`, sends
-requests to the Service's `http` port; the library adds the `backendRefs`.
-With `service.mcpPort` set, the default policies allow agentgateway to reach
-`http` while `httpRoute.enabled` is true. To expose the dedicated MCP port
-through a Gateway, define a chart-owned HTTPRoute targeting `service.mcpPort`
-and grant its gateway ingress to the named `mcp` port explicitly. Charts relying
-on the gateway's default access to `mcp` in v0.11.0-rc.1 need this ingress rule
-when upgrading.
-Without its own `parentRefs` it attaches to the platform's Gateway,
+The library adds a `backendRefs` entry pointing at its Service to each rule.
+Rules use `service.port` by default. Set `backendPort` on a rule to select
+the Service port number explicitly. It must match `service.port` or a configured
+`service.mcpPort`. For example, route MCP to the dedicated port and keep OAuth
+metadata on the HTTP port when the application serves it there:
+
+```yaml
+service:
+  port: 8080
+  mcpPort: 8081
+httpRoute:
+  enabled: true
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp
+      backendPort: 8081
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /.well-known
+```
+
+With a dedicated MCP port, the default policies allow agentgateway in the
+release namespace to reach the ports selected by the enabled library HTTPRoute.
+They select gateway pods labelled `app.kubernetes.io/name: agentgateway`. Add an
+explicit ingress rule for gateway pods in a different namespace or with different
+labels. A chart-owned route to MCP also needs its own ingress rule, including
+when upgrading from v0.11.0-rc.1.
+
+Without its own `parentRefs` the route attaches to the platform's Gateway,
 `global.gatewayApi.parentRefs`, and without its own `hostnames` it matches
 `<fullname>.<global.domain>`, the host the OAuth issuer defaults to.
 
@@ -134,6 +157,7 @@ httpRoute:
 | `httpRoute.parentRefs` | `global.gatewayApi.parentRefs`; one of the two is required while enabled |
 | `httpRoute.hostnames` | `<fullname>.<global.domain>` when `global.domain` is set, else none (the listener's) |
 | `httpRoute.rules` | one rule matching the `PathPrefix` `/` |
+| `httpRoute.rules[].backendPort` | `service.port` |
 | `httpRoute.annotations` | `{}` |
 | `httpRoute.labels` | `{}`, after the library's labels |
 
@@ -239,11 +263,11 @@ The library always adds what every pod needs:
 
 The default `ingress` selects muster and agentgateway in the release namespace.
 With a shared port, both can reach `http`. With a dedicated MCP port, muster can
-reach `mcp`, and agentgateway can reach `http` while the library HTTPRoute is
-enabled. The default also admits alloy-metrics in `kube-system` on `metrics`. A list
-in the values replaces the default list. `egress` is empty by default, so each
-server can list the identity provider, Kubernetes API, OTLP collector and any
-other destinations it calls.
+reach `mcp`, and agentgateway can reach the ports referenced by the enabled
+library HTTPRoute. The default also admits alloy-metrics in `kube-system` on
+`metrics`. A list in the values replaces the default list. `egress` is empty by
+default, so each server can list the identity provider, Kubernetes API, OTLP
+collector and any other destinations it calls.
 
 | Value | Default |
 | --- | --- |

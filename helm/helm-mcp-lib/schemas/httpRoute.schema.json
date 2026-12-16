@@ -69,7 +69,7 @@
         },
         "rules": {
             "type": "array",
-            "description": "The route's rules, as in helm create: each rule's matches, filters and timeouts are Gateway API HTTPRouteMatch, HTTPRouteFilter and HTTPRouteTimeouts objects; the library adds the backendRef to the Service's http port.",
+            "description": "The route's rules. Each rule's matches, filters and timeouts are Gateway API HTTPRouteMatch, HTTPRouteFilter and HTTPRouteTimeouts objects. The library adds a backendRef to its Service at the rule's backendPort or service.port.",
             "default": [
                 {
                     "matches": [
@@ -87,6 +87,12 @@
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
+                    "backendPort": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535,
+                        "description": "The Service port number to write to backendRefs[].port. Must match service.port or a configured service.mcpPort. If omitted, uses service.port."
+                    },
                     "filters": {
                         "type": "array",
                         "items": {

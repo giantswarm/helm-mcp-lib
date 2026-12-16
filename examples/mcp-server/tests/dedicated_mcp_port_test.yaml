@@ -101,3 +101,117 @@ tests:
         lengthEqual:
           path: spec.ingress[1].fromEndpoints
           count: 1
+  - it: routes MCP and OAuth paths to their own ports and admits both gateway backends
+    set:
+      service:
+        port: 8090
+        mcpPort: 8081
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+        rules:
+          - matches:
+              - path:
+                  type: Exact
+                  value: /mcp
+            backendPort: 8081
+            timeouts:
+              request: 0s
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /.well-known
+      networkPolicy:
+        enabled: true
+    asserts:
+      - template: templates/httproute.yaml
+        equal:
+          path: spec.rules
+          value:
+            - matches:
+                - path:
+                    type: Exact
+                    value: /mcp
+              timeouts:
+                request: 0s
+              backendRefs:
+                - name: r-mcp-server
+                  port: 8081
+            - matches:
+                - path:
+                    type: PathPrefix
+                    value: /.well-known
+              backendRefs:
+                - name: r-mcp-server
+                  port: 8090
+      - template: templates/networkpolicy.yaml
+        equal:
+          path: spec.ingress[1]
+          value:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: agentgateway
+            ports:
+              - port: http
+                protocol: TCP
+              - port: mcp
+                protocol: TCP
+      - template: templates/ciliumnetworkpolicy.yaml
+        equal:
+          path: spec.ingress[2]
+          value:
+            fromEndpoints:
+              - matchLabels:
+                  app.kubernetes.io/name: agentgateway
+            toPorts:
+              - ports:
+                  - port: http
+                    protocol: TCP
+                  - port: mcp
+                    protocol: TCP
+  - it: admits only the MCP port for a gateway whose rules all target MCP
+    set:
+      service:
+        mcpPort: 8081
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+        rules:
+          - backendPort: 8081
+          - backendPort: 8081
+            matches:
+              - path:
+                  type: Exact
+                  value: /mcp
+      networkPolicy:
+        enabled: true
+    asserts:
+      - template: templates/networkpolicy.yaml
+        equal:
+          path: spec.ingress[1].ports
+          value:
+            - port: mcp
+              protocol: TCP
+      - template: templates/ciliumnetworkpolicy.yaml
+        equal:
+          path: spec.ingress[2].toPorts[0].ports
+          value:
+            - port: mcp
+              protocol: TCP
+  - it: rejects a backend port other than the configured HTTP and MCP ports
+    set:
+      service:
+        mcpPort: 8081
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+        rules:
+          - backendPort: 9464
+    asserts:
+      - template: templates/networkpolicy.yaml
+        failedTemplate:
+          errorMessage: httpRoute.rules[0].backendPort must match service.port or service.mcpPort

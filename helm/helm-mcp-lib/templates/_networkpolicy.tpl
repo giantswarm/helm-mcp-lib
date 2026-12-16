@@ -68,7 +68,6 @@ documents the same values as its `default`s.
 */}}
 {{- define "helm-mcp-lib.networkPolicy.defaults" -}}
 {{- $mcpPortName := include "helm-mcp-lib.mcp.portName" . -}}
-{{- $httpRoute := include "helm-mcp-lib.httpRoute.values" . | fromJson -}}
 enabled: false
 ingress:
   - from:
@@ -83,14 +82,16 @@ ingress:
     ports:
       - port: {{ $mcpPortName }}
         protocol: TCP
-  {{- if and (eq $mcpPortName "mcp") $httpRoute.enabled }}
+  {{- with and (eq $mcpPortName "mcp") (include "helm-mcp-lib.httpRoute.backendPortNames" . | fromJsonArray) }}
   - from:
       - podSelector:
           matchLabels:
             app.kubernetes.io/name: agentgateway
     ports:
-      - port: http
+      {{- range . }}
+      - port: {{ . }}
         protocol: TCP
+      {{- end }}
   {{- end }}
   - from:
       - namespaceSelector:
@@ -186,7 +187,6 @@ schemas/ciliumNetworkPolicy.schema.json documents the same values as its
 */}}
 {{- define "helm-mcp-lib.ciliumNetworkPolicy.defaults" -}}
 {{- $mcpPortName := include "helm-mcp-lib.mcp.portName" . -}}
-{{- $httpRoute := include "helm-mcp-lib.httpRoute.values" . | fromJson -}}
 enabled: true
 ingress:
   - fromEndpoints:
@@ -200,14 +200,16 @@ ingress:
       - ports:
           - port: {{ $mcpPortName }}
             protocol: TCP
-  {{- if and (eq $mcpPortName "mcp") $httpRoute.enabled }}
+  {{- with and (eq $mcpPortName "mcp") (include "helm-mcp-lib.httpRoute.backendPortNames" . | fromJsonArray) }}
   - fromEndpoints:
       - matchLabels:
           app.kubernetes.io/name: agentgateway
     toPorts:
       - ports:
-          - port: http
+          {{- range . }}
+          - port: {{ . }}
             protocol: TCP
+          {{- end }}
   {{- end }}
   - fromEndpoints:
       - matchLabels:
