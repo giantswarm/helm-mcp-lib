@@ -2,26 +2,33 @@
 The server's networking.k8s.io/v1 NetworkPolicy while networkPolicy.enabled:
 DNS egress to the cluster's resolvers, then networkPolicy.ingress and
 networkPolicy.egress as written, each item a NetworkPolicyIngressRule or
-NetworkPolicyEgressRule. Call with the root context.
+NetworkPolicyEgressRule. Call with the root context or a dict holding ctx
+and optional ingress and egress lists appended to the corresponding values.
 */}}
 {{- define "helm-mcp-lib.networkPolicy" -}}
-{{- $policy := include "helm-mcp-lib.networkPolicy.values" . | fromJson -}}
+{{- $root := . -}}
+{{- $add := dict -}}
+{{- if hasKey . "ctx" -}}
+{{- $root = .ctx -}}
+{{- $add = omit . "ctx" -}}
+{{- end -}}
+{{- $policy := include "helm-mcp-lib.networkPolicy.values" $root | fromJson -}}
 {{- if $policy.enabled -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "helm-mcp-lib.fullname" . }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ include "helm-mcp-lib.fullname" $root }}
+  namespace: {{ $root.Release.Namespace }}
   labels:
-    {{- include "helm-mcp-lib.labels" . | nindent 4 }}
+    {{- include "helm-mcp-lib.labels" $root | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "helm-mcp-lib.selectorLabels" . | nindent 6 }}
+      {{- include "helm-mcp-lib.selectorLabels" $root | nindent 6 }}
   policyTypes:
     - Ingress
     - Egress
-  {{- with $policy.ingress }}
+  {{- with concat ($policy.ingress | default list) ($add.ingress | default list) }}
   ingress:
     {{- toYaml . | nindent 4 }}
   {{- else }}
@@ -49,7 +56,7 @@ spec:
           protocol: UDP
         - port: 1053
           protocol: TCP
-    {{- with $policy.egress }}
+    {{- with concat ($policy.egress | default list) ($add.egress | default list) }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 {{- end -}}
@@ -70,7 +77,7 @@ ingress:
           matchLabels:
             app.kubernetes.io/name: agentgateway
     ports:
-      - port: http
+      - port: {{ include "helm-mcp-lib.mcp.portName" . }}
         protocol: TCP
   - from:
       - namespaceSelector:
@@ -96,22 +103,29 @@ ciliumNetworkPolicy.enabled: the kubelet's probes from the host entity,
 the local node, on the container port named http, DNS egress through Cilium's DNS proxy (which toFQDNs
 egress rules need), then ciliumNetworkPolicy.ingress and
 ciliumNetworkPolicy.egress as written, each item a CiliumNetworkPolicy rule.
-Call with the root context.
+Call with the root context or a dict holding ctx and optional ingress and
+egress lists appended to the corresponding values.
 */}}
 {{- define "helm-mcp-lib.ciliumNetworkPolicy" -}}
-{{- $policy := include "helm-mcp-lib.ciliumNetworkPolicy.values" . | fromJson -}}
+{{- $root := . -}}
+{{- $add := dict -}}
+{{- if hasKey . "ctx" -}}
+{{- $root = .ctx -}}
+{{- $add = omit . "ctx" -}}
+{{- end -}}
+{{- $policy := include "helm-mcp-lib.ciliumNetworkPolicy.values" $root | fromJson -}}
 {{- if $policy.enabled -}}
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: {{ include "helm-mcp-lib.fullname" . }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ include "helm-mcp-lib.fullname" $root }}
+  namespace: {{ $root.Release.Namespace }}
   labels:
-    {{- include "helm-mcp-lib.labels" . | nindent 4 }}
+    {{- include "helm-mcp-lib.labels" $root | nindent 4 }}
 spec:
   endpointSelector:
     matchLabels:
-      {{- include "helm-mcp-lib.selectorLabels" . | nindent 6 }}
+      {{- include "helm-mcp-lib.selectorLabels" $root | nindent 6 }}
   ingress:
     - fromEntities:
         - host
@@ -119,7 +133,7 @@ spec:
         - ports:
             - port: http
               protocol: TCP
-    {{- with $policy.ingress }}
+    {{- with concat ($policy.ingress | default list) ($add.ingress | default list) }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
@@ -146,7 +160,7 @@ spec:
           rules:
             dns:
               - matchPattern: "*"
-    {{- with $policy.egress }}
+    {{- with concat ($policy.egress | default list) ($add.egress | default list) }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 {{- end -}}
@@ -167,7 +181,7 @@ ingress:
           app.kubernetes.io/name: agentgateway
     toPorts:
       - ports:
-          - port: http
+          - port: {{ include "helm-mcp-lib.mcp.portName" . }}
             protocol: TCP
   - fromEndpoints:
       - matchLabels:

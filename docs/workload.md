@@ -20,7 +20,7 @@ before the values of the same kind:
 | --- | --- |
 | `env`, `envFrom` | the server container's `env` and `envFrom` |
 | `args` | the server container's `args`, after `args` and before `extraArgs` |
-| `ports` | the server container's ports, after `http` and `metrics` |
+| `ports` | the server container's ports, after `http` and any enabled `mcp` and `metrics` ports |
 | `volumeMounts`, `volumes` | the server container's mounts and the pod's volumes |
 | `initContainers`, `containers` | the pod's init containers and containers |
 | `podAnnotations`, `podLabels` | the pod's annotations and labels, e.g. a checksum of a ConfigMap |
@@ -59,7 +59,9 @@ The root filesystem is read-only by default, so the library mounts an `emptyDir`
 `/tmp`, unless the chart or `volumeMounts` mounts something else there.
 
 The container's `http` port is `service.port`, which the Service targets by name,
-as in `helm create`.
+as in `helm create`. Set `service.mcpPort` when the server listens for MCP on a
+separate port. The container declares that port as `mcp`, and the Service targets
+it by name. Configure the application to listen on the same port.
 
 ## Values
 

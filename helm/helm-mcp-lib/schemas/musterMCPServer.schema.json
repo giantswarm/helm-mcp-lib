@@ -392,6 +392,11 @@
             "description": "The MCPServer's name, and its muster.giantswarm.io/type label; empty means the chart's name.",
             "default": ""
         },
+        "namespace": {
+            "type": "string",
+            "description": "The MCPServer's namespace. Empty uses the release namespace. The URL always points to the Service in the release namespace.",
+            "default": ""
+        },
         "progress": {
             "description": "Progress configures how progress the server reports on a tool call affects that call's budget. Unset, progress keeps a tool call going for up to 3600 seconds.",
             "properties": {

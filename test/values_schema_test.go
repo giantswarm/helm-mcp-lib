@@ -57,11 +57,7 @@ func TestValuesSchemaReferencesEveryFragment(t *testing.T) {
 // closes it with unevaluatedProperties: a key helm-mcp-lib reads is accepted
 // although the chart's values.yaml does not name it, an unknown one is refused.
 func TestChartSchemaTakesLibraryKeysAndRefusesOthers(t *testing.T) {
-	helm := os.Getenv("HELM")
-	if helm == "" {
-		helm = "helm"
-	}
-	run(t, helm, "dependency", "update", chart, "--skip-refresh")
+	helm := prepareExampleChart(t)
 	base := []string{"template", "r", chart, "--set", "oauth.enabled=false"}
 
 	run(t, helm, append(base, "--set", "replicaCount=2", "--set", "observability.otel.endpoint=http://otlp:4317")...)
@@ -70,4 +66,28 @@ func TestChartSchemaTakesLibraryKeysAndRefusesOthers(t *testing.T) {
 	out, err := command.CombinedOutput()
 	require.Error(t, err)
 	require.Contains(t, string(out), "/replicas")
+}
+
+func TestChartSchemaValidatesMCPPortAndNamespace(t *testing.T) {
+	helm := prepareExampleChart(t)
+	base := []string{"template", "r", chart, "--set", "oauth.enabled=false"}
+	run(t, helm, append(base, "--set", "service.mcpPort=8081,muster.mcpServer.namespace=other")...)
+
+	for _, tc := range []struct {
+		value string
+		path  string
+		want  string
+	}{
+		{value: `service.mcpPort="8081"`, path: "/service/mcpPort", want: "integer"},
+		{value: "service.mcpPort=8081.5", path: "/service/mcpPort", want: "integer"},
+		{value: "muster.mcpServer.namespace=123", path: "/muster/mcpServer/namespace", want: "string"},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			command := exec.CommandContext(t.Context(), helm, append(base, "--set-json", tc.value)...)
+			out, err := command.CombinedOutput()
+			require.Error(t, err)
+			require.Contains(t, string(out), tc.path)
+			require.Contains(t, string(out), tc.want)
+		})
+	}
 }

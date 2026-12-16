@@ -1,7 +1,7 @@
 {{/*
-The server's Service: the http port, the metrics port while
-observability.metrics.enabled, then service.extraPorts. Call with the root
-context.
+The server's Service: the http port, the mcp port while service.mcpPort is
+set, the metrics port while observability.metrics.enabled, then
+service.extraPorts. Call with the root context.
 */}}
 {{- define "helm-mcp-lib.service" -}}
 {{- $service := include "helm-mcp-lib.service.values" . | fromJson -}}
@@ -20,6 +20,12 @@ spec:
       port: {{ int $service.port }}
       targetPort: http
       protocol: TCP
+    {{- with $service.mcpPort }}
+    - name: mcp
+      port: {{ int . }}
+      targetPort: mcp
+      protocol: TCP
+    {{- end }}
     {{- if $metrics.enabled }}
     - name: metrics
       port: {{ int $metrics.port }}
@@ -45,6 +51,17 @@ extraPorts: []
 
 {{- define "helm-mcp-lib.service.values" -}}
 {{- toJson (mergeOverwrite (include "helm-mcp-lib.service.defaults" . | fromYaml) (.Values.service | default dict)) -}}
+{{- end -}}
+
+{{/*
+The name of the container port serving MCP. Call with the root context.
+*/}}
+{{- define "helm-mcp-lib.mcp.portName" -}}
+{{- if dig "mcpPort" 0 (.Values.service | default dict) -}}
+mcp
+{{- else -}}
+http
+{{- end -}}
 {{- end -}}
 
 {{/*

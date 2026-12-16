@@ -1,0 +1,219 @@
+package test
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v4"
+)
+
+func TestSharedMCPListenerPreservesRenderedObjects(t *testing.T) {
+	helm := prepareExampleChart(t)
+	want := sharedListenerObjects(t)
+	got := renderListenerObjects(t, helm)
+	require.Equal(t, want, got)
+}
+
+func TestDedicatedMCPListener(t *testing.T) {
+	helm := prepareExampleChart(t)
+	objects := renderListenerObjects(t, helm, "--set", "service.port=8090,service.mcpPort=8081,mcp.path=/tools,muster.mcpServer.namespace=other")
+
+	t.Run("named ports", func(t *testing.T) {
+		pod := objectField[map[string]any](t, objects["Deployment"], "spec", "template", "spec")
+		containers := objectField[[]any](t, pod, "containers")
+		require.NotEmpty(t, containers)
+		require.ElementsMatch(t, []any{
+			map[string]any{"name": "http", "containerPort": 8090, "protocol": "TCP"},
+			map[string]any{"name": "mcp", "containerPort": 8081, "protocol": "TCP"},
+			map[string]any{"name": "metrics", "containerPort": 9464, "protocol": "TCP"},
+		}, objectField[[]any](t, containers[0], "ports"))
+		require.ElementsMatch(t, []any{
+			map[string]any{"name": "http", "port": 8090, "targetPort": "http", "protocol": "TCP"},
+			map[string]any{"name": "mcp", "port": 8081, "targetPort": "mcp", "protocol": "TCP"},
+			map[string]any{"name": "metrics", "port": 9464, "targetPort": "metrics", "protocol": "TCP"},
+		}, objectField[[]any](t, objects["Service"], "spec", "ports"))
+	})
+	t.Run("registration URL", func(t *testing.T) {
+		require.Equal(t, "http://r-mcp-server.release-ns.svc.cluster.local:8081/tools",
+			objectField[string](t, objects["MCPServer"], "spec", "url"))
+	})
+	t.Run("registration namespace", func(t *testing.T) {
+		require.Equal(t, "other", objectField[string](t, objects["MCPServer"], "metadata", "namespace"))
+		require.Equal(t, "release-ns", objectField[string](t, renderListenerObjects(t, helm)["MCPServer"], "metadata", "namespace"))
+	})
+	t.Run("caller ingress", func(t *testing.T) {
+		baseline := sharedListenerObjects(t)
+		networkIngress := objectField[[]any](t, baseline["NetworkPolicy"], "spec", "ingress")
+		networkPorts := objectField[[]any](t, networkIngress[0], "ports")
+		networkPorts[0] = map[string]any{"port": "mcp", "protocol": "TCP"}
+		ciliumIngress := objectField[[]any](t, baseline["CiliumNetworkPolicy"], "spec", "ingress")
+		ciliumToPorts := objectField[[]any](t, ciliumIngress[1], "toPorts")
+		ciliumPorts := objectField[[]any](t, ciliumToPorts[0], "ports")
+		ciliumPorts[0] = map[string]any{"port": "mcp", "protocol": "TCP"}
+
+		for _, kind := range []string{"NetworkPolicy", "CiliumNetworkPolicy"} {
+			require.Equal(t, baseline[kind], objects[kind], kind)
+		}
+	})
+}
+
+func TestMCPServerDictMergesComputedFields(t *testing.T) {
+	helm := prepareExampleChart(t)
+	consumer := t.TempDir()
+	require.NoError(t, os.CopyFS(consumer, os.DirFS(chart)))
+	writeTemplate(t, consumer, "mcpserver", `{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "labels" (dict "shared" "computed" "computed-only" "yes") "auth" (dict "providerApps" (list "computed-app") "requiredAudiences" (list "computed-audience") "forwardToken" false)) }}`)
+
+	out := run(t, helm, "template", "r", consumer, "--namespace", "release-ns",
+		"-f", filepath.Join(chart, "tests", "values", "platform.yaml"),
+		"--show-only", "templates/mcpserver.yaml",
+		"--set", "muster.mcpServer.enabled=true,muster.mcpServer.auth.forwardIdentity=true",
+		"--set-json", `muster.mcpServer.labels={"shared":"values","values-only":"yes"}`,
+		"--set-json", `muster.mcpServer.auth.providerApps=["values-app"]`,
+		"--set-json", `muster.mcpServer.auth.requiredAudiences=["values-audience"]`)
+	server := decodeObjects(t, out)["MCPServer"]
+	labels := objectField[map[string]any](t, server, "metadata", "labels")
+	require.Subset(t, labels, map[string]any{
+		"shared": "computed", "computed-only": "yes", "values-only": "yes",
+		"muster.giantswarm.io/type": "mcp-server",
+	})
+	require.Equal(t, map[string]any{
+		"type": "oauth", "forwardToken": false, "forwardIdentity": true,
+		"providerApps": []any{"computed-app"}, "requiredAudiences": []any{"computed-audience"},
+	}, objectField[map[string]any](t, server, "spec", "auth"))
+}
+
+func TestPolicyDictAppendsComputedRules(t *testing.T) {
+	helm := prepareExampleChart(t)
+	consumer := t.TempDir()
+	require.NoError(t, os.CopyFS(consumer, os.DirFS(chart)))
+	writeTemplate(t, consumer, "networkpolicy", `
+{{- $peer := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "other")) -}}
+{{- $ingress := dict "from" (list $peer) "ports" (list (dict "port" "mcp" "protocol" "TCP")) -}}
+{{- $egress := dict "to" (list $peer) -}}
+{{ include "helm-mcp-lib.networkPolicy" (dict "ctx" . "ingress" (list $ingress) "egress" (list $egress)) }}`)
+	writeTemplate(t, consumer, "ciliumnetworkpolicy", `
+{{- $peer := dict "matchLabels" (dict "io.kubernetes.pod.namespace" "other") -}}
+{{- $ingress := dict "fromEndpoints" (list $peer) "toPorts" (list (dict "ports" (list (dict "port" "mcp" "protocol" "TCP")))) -}}
+{{- $egress := dict "toEndpoints" (list $peer) -}}
+{{ include "helm-mcp-lib.ciliumNetworkPolicy" (dict "ctx" . "ingress" (list $ingress) "egress" (list $egress)) }}`)
+
+	for _, tc := range []struct {
+		name        string
+		ingressArgs []string
+	}{
+		{name: "with values rules", ingressArgs: []string{
+			"--set-json", `networkPolicy.ingress=[{"ports":[{"port":"http"}]}]`,
+			"--set-json", `ciliumNetworkPolicy.ingress=[{"toPorts":[{"ports":[{"port":"http"}]}]}]`,
+		}},
+		{name: "with empty values ingress", ingressArgs: []string{
+			"--set-json", "networkPolicy.ingress=[]",
+			"--set-json", "ciliumNetworkPolicy.ingress=[]",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := []string{"--namespace", "release-ns",
+				"--set", "oauth.enabled=false,networkPolicy.enabled=true,service.mcpPort=8081",
+				"--set-json", `networkPolicy.egress=[{"ports":[{"port":443}]}]`,
+				"--set-json", `ciliumNetworkPolicy.egress=[{"toEntities":["kube-apiserver"]}]`,
+				"--show-only", "templates/networkpolicy.yaml", "--show-only", "templates/ciliumnetworkpolicy.yaml"}
+			args = append(args, tc.ingressArgs...)
+			out := run(t, helm, append([]string{"template", "r", consumer}, args...)...)
+			got := decodeObjects(t, out)
+
+			peer := map[string]any{"namespaceSelector": map[string]any{
+				"matchLabels": map[string]any{"kubernetes.io/metadata.name": "other"},
+			}}
+			ciliumPeer := map[string]any{"matchLabels": map[string]any{"io.kubernetes.pod.namespace": "other"}}
+			mcpPorts := []any{map[string]any{"port": "mcp", "protocol": "TCP"}}
+			httpPorts := []any{map[string]any{"port": "http"}}
+			baseline := sharedListenerObjects(t)
+			networkIngress := []any{}
+			ciliumIngress := objectField[[]any](t, baseline["CiliumNetworkPolicy"], "spec", "ingress")[:1]
+			if tc.name == "with values rules" {
+				networkIngress = append(networkIngress, map[string]any{"ports": httpPorts})
+				ciliumIngress = append(ciliumIngress, map[string]any{"toPorts": []any{map[string]any{"ports": httpPorts}}})
+			}
+			require.Equal(t, append(networkIngress, map[string]any{"from": []any{peer}, "ports": mcpPorts}),
+				objectField[[]any](t, got["NetworkPolicy"], "spec", "ingress"))
+			require.Equal(t, append(ciliumIngress, map[string]any{
+				"fromEndpoints": []any{ciliumPeer}, "toPorts": []any{map[string]any{"ports": mcpPorts}},
+			}), objectField[[]any](t, got["CiliumNetworkPolicy"], "spec", "ingress"))
+			require.Equal(t, append(objectField[[]any](t, baseline["NetworkPolicy"], "spec", "egress"),
+				map[string]any{"ports": []any{map[string]any{"port": 443}}},
+				map[string]any{"to": []any{peer}},
+			), objectField[[]any](t, got["NetworkPolicy"], "spec", "egress"))
+			require.Equal(t, append(objectField[[]any](t, baseline["CiliumNetworkPolicy"], "spec", "egress"),
+				map[string]any{"toEntities": []any{"kube-apiserver"}},
+				map[string]any{"toEndpoints": []any{ciliumPeer}},
+			), objectField[[]any](t, got["CiliumNetworkPolicy"], "spec", "egress"))
+		})
+	}
+}
+
+func prepareExampleChart(t *testing.T) string {
+	t.Helper()
+	helm := os.Getenv("HELM")
+	if helm == "" {
+		helm = "helm"
+	}
+	run(t, helm, "dependency", "update", chart, "--skip-refresh")
+	return helm
+}
+
+func writeTemplate(t *testing.T, dir, name, template string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "templates", name+".yaml"), []byte(template), 0o600))
+}
+
+func renderListenerObjects(t *testing.T, helm string, overrides ...string) map[string]map[string]any {
+	t.Helper()
+	args := []string{"template", "r", chart, "--namespace", "release-ns",
+		"--set", "oauth.enabled=false,muster.mcpServer.enabled=true,networkPolicy.enabled=true"}
+	for _, name := range []string{"service", "deployment", "mcpserver", "networkpolicy", "ciliumnetworkpolicy"} {
+		args = append(args, "--show-only", "templates/"+name+".yaml")
+	}
+	return decodeObjects(t, run(t, helm, append(args, overrides...)...))
+}
+
+// sharedListenerObjects records the five example objects rendered before the
+// library gained a dedicated MCP port.
+func sharedListenerObjects(t *testing.T) map[string]map[string]any {
+	t.Helper()
+	data, err := os.ReadFile("testdata/shared-listener.yaml")
+	require.NoError(t, err)
+	return decodeObjects(t, data)
+}
+
+func decodeObjects(t *testing.T, data []byte) map[string]map[string]any {
+	t.Helper()
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	objects := map[string]map[string]any{}
+	for {
+		var object map[string]any
+		err := decoder.Decode(&object)
+		if errors.Is(err, io.EOF) {
+			return objects
+		}
+		require.NoError(t, err)
+		kind := objectField[string](t, object, "kind")
+		require.NotContains(t, objects, kind, "duplicate object kind")
+		objects[kind] = object
+	}
+}
+
+func objectField[T any](t *testing.T, object any, path ...string) T {
+	t.Helper()
+	for _, name := range path {
+		fields, ok := object.(map[string]any)
+		require.True(t, ok, "expected mapping before %q in %v, got %T", name, path, object)
+		object = fields[name]
+	}
+	value, ok := object.(T)
+	require.True(t, ok, "field %v has unexpected value %v (%T)", path, object, object)
+	return value
+}

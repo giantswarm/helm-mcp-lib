@@ -120,7 +120,8 @@ spec:
 
 {{/*
 The server container, named after the chart as in helm create. Its http port
-is service.port, which the Service targets by name.
+is service.port. While service.mcpPort is set, the container also has an mcp
+port. The Service targets both by name.
 */}}
 {{- define "helm-mcp-lib.container" -}}
 {{- $root := . -}}
@@ -148,6 +149,11 @@ ports:
   - name: http
     containerPort: {{ int $service.port }}
     protocol: TCP
+  {{- with $service.mcpPort }}
+  - name: mcp
+    containerPort: {{ int . }}
+    protocol: TCP
+  {{- end }}
   {{- if $metrics.enabled }}
   - name: metrics
     containerPort: {{ int $metrics.port }}

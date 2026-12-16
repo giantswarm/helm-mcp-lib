@@ -2453,7 +2453,7 @@
                 },
                 "ingress": {
                     "type": "array",
-                    "description": "The ingress rules, each a CiliumNetworkPolicy ingress rule, written as given after the kubelet's probes (the host entity on the port named http), which the library always admits. The default admits muster and agentgateway in the release namespace on the container port named http, and alloy-metrics in kube-system on the port named metrics. A list replaces the default. Cilium's CRD validates the rules when the policy is applied.",
+                    "description": "The ingress rules, each a CiliumNetworkPolicy ingress rule, written as given after the kubelet's probes (the host entity on the port named http), which the library always admits. The default admits muster and agentgateway in the release namespace on the container port named mcp when service.mcpPort is set or http otherwise, and alloy-metrics in kube-system on the port named metrics. A list replaces the default. Cilium's CRD validates the rules when the policy is applied.",
                     "items": {
                         "type": "object",
                         "additionalProperties": true
@@ -3557,6 +3557,11 @@
                     "description": "The MCPServer's name, and its muster.giantswarm.io/type label; empty means the chart's name.",
                     "default": ""
                 },
+                "namespace": {
+                    "type": "string",
+                    "description": "The MCPServer's namespace. Empty uses the release namespace. The URL always points to the Service in the release namespace.",
+                    "default": ""
+                },
                 "progress": {
                     "type": "object",
                     "description": "Progress configures how progress the server reports on a tool call affects that call's budget. Unset, progress keeps a tool call going for up to 3600 seconds.",
@@ -3628,7 +3633,7 @@
                 },
                 "ingress": {
                     "type": "array",
-                    "description": "The ingress rules, each a NetworkPolicyIngressRule, written as given; an empty list admits no one. The default admits muster and agentgateway in the release namespace on the container port named http, and alloy-metrics in kube-system on the port named metrics. A list replaces the default.",
+                    "description": "The ingress rules, each a NetworkPolicyIngressRule, written as given. A list replaces the default, and an empty list contributes no rules. The default admits muster and agentgateway in the release namespace on the container port named mcp when service.mcpPort is set or http otherwise, and alloy-metrics in kube-system on the port named metrics.",
                     "items": {
                         "$ref": "#/$defs/networkpolicyingressrule-networking-v1.json"
                     },
@@ -4713,7 +4718,7 @@
                 },
                 "extraPorts": {
                     "type": "array",
-                    "description": "More Service ports after http and metrics, each a Kubernetes ServicePort.",
+                    "description": "More Service ports after the library's http, mcp and metrics ports, each a Kubernetes ServicePort.",
                     "items": {
                         "type": "object",
                         "required": [
@@ -4763,9 +4768,15 @@
                     },
                     "default": []
                 },
+                "mcpPort": {
+                    "type": "integer",
+                    "description": "Optional dedicated MCP port for the Service and server container, both named mcp. When omitted, MCP is served on the http port.",
+                    "maximum": 65535,
+                    "minimum": 1
+                },
                 "port": {
                     "type": "integer",
-                    "description": "The Service port of the http port, the server's MCP endpoint; the container port must be named http.",
+                    "description": "The Service and server container port named http. This is the MCP endpoint unless service.mcpPort is set.",
                     "default": 8080,
                     "maximum": 65535,
                     "minimum": 1

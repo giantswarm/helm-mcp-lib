@@ -1,6 +1,7 @@
 # Names, labels, Service, ServiceAccount, HTTPRoute, ServiceMonitor, MCPServer and network policies
 
-Every template takes the root context.
+Every template takes the root context. The MCPServer and policy templates also
+accept a dict with the root context as `ctx` and fields computed by the chart.
 
 | Template | Renders |
 | --- | --- |
@@ -61,13 +62,15 @@ keeps its pods only if its selector was already `app.kubernetes.io/name` and
 
 ## Service
 
-The Service targets the container ports named `http` and `metrics`, then appends
-`service.extraPorts` as written.
+The Service targets the container ports named `http`, `mcp` when
+`service.mcpPort` is set, and `metrics` when metrics are enabled. It then
+appends `service.extraPorts` as written.
 
 | Value | Default |
 | --- | --- |
 | `service.type` | `ClusterIP` |
 | `service.port` | `8080` |
+| `service.mcpPort` | unset, so MCP uses `service.port` |
 | `service.extraPorts` | `[]` |
 | `observability.metrics.enabled` | `true` |
 | `observability.metrics.port` | `9464` |
@@ -148,17 +151,18 @@ describes each key.
 
 ## muster MCPServer
 
-The MCPServer registers the server with muster: `type: streamable-http` and `url:
-http://<fullname>.<namespace>.svc.cluster.local:<service.port><mcp.path>` come from
-the library. Every other field of `muster.mcpServer` is the
-[MCPServer](https://github.com/giantswarm/muster) spec field of the same name, written
-as given; muster's CRD validates them, and the values schema carries the CRD's own
-schema for each.
+The MCPServer registers a `streamable-http` endpoint with muster. Its URL is
+`http://<fullname>.<release namespace>.svc.cluster.local:<port><mcp.path>`,
+where the port is `service.mcpPort` if set and `service.port` otherwise. The
+Service stays in the release namespace when the MCPServer is registered in a
+different namespace. The values schema uses muster's CRD schema for configurable
+[MCPServer](https://github.com/giantswarm/muster) spec fields.
 
 | Value | Default |
 | --- | --- |
 | `muster.mcpServer.enabled` | `false`; the cluster must serve `muster.giantswarm.io/v1alpha1` |
 | `muster.mcpServer.name` | the chart's name, also the `muster.giantswarm.io/type` label |
+| `muster.mcpServer.namespace` | the release namespace |
 | `muster.mcpServer.displayName` | none; the `ui.giantswarm.io/display-name` annotation |
 | `muster.mcpServer.labels` | `{}`, after the library's labels |
 | `muster.mcpServer.autoStart` | `true` |
@@ -176,6 +180,15 @@ schema for each.
 | `muster.mcpServer.auth.requiredAudiences` | `global.identity.kubernetes.audiences` |
 | `muster.mcpServer.auth.forwardIdentity` | `false` |
 | `muster.mcpServer.auth.providerApps`, `authorizationServer`, `grantScope`, `principalAudience`, `tokenExchange`, `sigv4` | none |
+
+A chart can pass computed `labels` and `auth` maps. The maps merge over
+`muster.mcpServer.labels` and `muster.mcpServer.auth`, with computed fields
+taking precedence on overlapping keys. The same auth rendering rules apply.
+
+```yaml
+{{- $auth := dict "providerApps" (list "example-app") "requiredAudiences" (list "example-audience") -}}
+{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth "labels" (dict "example.com/visibility" "internal")) }}
+```
 
 The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
 schema references at its root ([docs/schema.md](schema.md)).
@@ -197,11 +210,12 @@ The library always adds what every pod needs:
   on that port. `remote-node` (other nodes and their host-network pods) is not
   admitted. A NetworkPolicy does not select the node.
 
-The default `ingress` admits the platform's callers: muster and agentgateway in the
-release namespace on the container port named `http`, and alloy-metrics in
-`kube-system` on the port named `metrics`. A chart's own list replaces it, and an
-empty list admits no one. `egress` is empty by default: each server lists the
-identity provider, the Kubernetes API, its OTLP collector and anything else it calls.
+The default `ingress` admits muster and agentgateway in the release namespace on
+the container port named `mcp` when `service.mcpPort` is set, or `http` otherwise.
+It also admits alloy-metrics in `kube-system` on the port named `metrics`. A list
+in the values replaces the default list. `egress` is empty by default, so each
+server can list the identity provider, Kubernetes API, OTLP collector and any
+other destinations it calls.
 
 | Value | Default |
 | --- | --- |
@@ -211,6 +225,17 @@ identity provider, the Kubernetes API, its OTLP collector and anything else it c
 | `ciliumNetworkPolicy.enabled` | `true`; the cluster must serve `cilium.io/v2` |
 | `ciliumNetworkPolicy.ingress` | the platform's callers, as CiliumNetworkPolicy ingress rules |
 | `ciliumNetworkPolicy.egress` | `[]` |
+
+Both templates accept a dict with `ctx` and optional `ingress` and `egress`
+lists. The computed rules follow the corresponding values rules. Use
+`ingress: []` in the values to use the computed ingress alone, alongside the
+library's kubelet rule in Cilium.
+
+```yaml
+{{- $ns := dict "matchLabels" (dict "kubernetes.io/metadata.name" "other") -}}
+{{- $ingress := list (dict "from" (list (dict "namespaceSelector" $ns)) "ports" (list (dict "port" "mcp" "protocol" "TCP"))) -}}
+{{ include "helm-mcp-lib.networkPolicy" (dict "ctx" . "ingress" $ingress) }}
+```
 
 A Kubernetes API server on the control-plane nodes is reached with `toEntities:
 [kube-apiserver]` in the Cilium policy. Unless Cilium runs with
