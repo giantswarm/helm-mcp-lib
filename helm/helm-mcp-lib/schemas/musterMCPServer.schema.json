@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
-    "description": "The server's muster MCPServer. Every field but enabled, name, displayName and labels is the MCPServer spec field of the same name (muster.giantswarm.io/v1alpha1); type and url are the library's. helm-mcp-lib fills in every key left out.",
+    "description": "The server's muster MCPServer. Every field but enabled, name, namespace, displayName and labels is the MCPServer spec field of the same name (muster.giantswarm.io/v1alpha1); type and url are the library's. helm-mcp-lib fills in every key left out.",
     "additionalProperties": false,
     "properties": {
         "approval": {
@@ -390,6 +390,11 @@
         "name": {
             "type": "string",
             "description": "The MCPServer's name, and its muster.giantswarm.io/type label; empty means the chart's name.",
+            "default": ""
+        },
+        "namespace": {
+            "type": "string",
+            "description": "The MCPServer's namespace. Empty uses the release namespace. The URL always points to the Service in the release namespace.",
             "default": ""
         },
         "progress": {

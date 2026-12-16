@@ -1,25 +1,32 @@
 {{/*
 The server's muster MCPServer while muster.mcpServer.enabled: muster connects
-to the Service's http port at mcp.path over streamable HTTP. Every other spec
-field of an HTTP server comes from muster.mcpServer as written; muster's CRD
-validates them. spec.auth renders while oauth.enabled: forwardToken unless an
+to the Service at mcp.path over streamable HTTP, using service.mcpPort when
+set and service.port otherwise. Other spec fields come from muster.mcpServer.
+spec.auth renders while oauth.enabled: forwardToken unless an
 authorizationServer or tokenExchange replaces it, and requiredAudiences
-defaulting to the platform's global.identity.kubernetes.audiences. Call with
-the root context.
+defaulting to the platform's global.identity.kubernetes.audiences.
+Call with the root context or a dict holding ctx and optional labels and auth
+maps that override the corresponding values.
 */}}
 {{- define "helm-mcp-lib.musterMCPServer" -}}
-{{- $server := include "helm-mcp-lib.musterMCPServer.values" . | fromJson -}}
+{{- $root := . -}}
+{{- $add := dict -}}
+{{- if hasKey . "ctx" -}}
+{{- $root = .ctx -}}
+{{- $add = omit . "ctx" -}}
+{{- end -}}
+{{- $server := include "helm-mcp-lib.musterMCPServer.values" $root | fromJson -}}
 {{- if $server.enabled -}}
-{{- $service := include "helm-mcp-lib.service.values" . | fromJson -}}
-{{- $oauth := include "helm-mcp-lib.oauth.values" . | fromJson -}}
-{{- $name := $server.name | default (include "helm-mcp-lib.name" .) -}}
-{{- $labels := mergeOverwrite (include "helm-mcp-lib.labels" . | fromYaml) (dict "muster.giantswarm.io/type" $name) $server.labels -}}
-{{- $mcp := include "helm-mcp-lib.mcp.values" . | fromJson -}}
+{{- $service := include "helm-mcp-lib.service.values" $root | fromJson -}}
+{{- $oauth := include "helm-mcp-lib.oauth.values" $root | fromJson -}}
+{{- $name := $server.name | default (include "helm-mcp-lib.name" $root) -}}
+{{- $labels := mergeOverwrite (include "helm-mcp-lib.labels" $root | fromYaml) (dict "muster.giantswarm.io/type" $name) $server.labels ($add.labels | default dict) -}}
+{{- $mcp := include "helm-mcp-lib.mcp.values" $root | fromJson -}}
 apiVersion: muster.giantswarm.io/v1alpha1
 kind: MCPServer
 metadata:
   name: {{ $name }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ if $server.namespace }}{{ $server.namespace | quote }}{{ else }}{{ $root.Release.Namespace }}{{ end }}
   labels:
     {{- toYaml $labels | nindent 4 }}
   {{- with $server.displayName }}
@@ -28,7 +35,7 @@ metadata:
   {{- end }}
 spec:
   type: streamable-http
-  url: http://{{ include "helm-mcp-lib.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ int $service.port }}{{ $mcp.path }}
+  url: http://{{ include "helm-mcp-lib.fullname" $root }}.{{ $root.Release.Namespace }}.svc.cluster.local:{{ $service.mcpPort | default $service.port | int }}{{ $mcp.path }}
   autoStart: {{ $server.autoStart }}
   {{- if $server.suspended }}
   suspended: true
@@ -48,10 +55,15 @@ spec:
   {{- end }}
   {{- if $oauth.enabled }}
   {{- $auth := $server.auth }}
-  {{- $requiredAudiences := $auth.requiredAudiences | default (dig "identity" "kubernetes" "audiences" list (.Values.global | default dict)) }}
+  {{- $computedAuth := $add.auth | default dict }}
+  {{- include "helm-mcp-lib.musterMCPServer.overlayAuth" (dict "auth" $auth "computed" $computedAuth) }}
+  {{- $requiredAudiences := $auth.requiredAudiences }}
+  {{- if and (empty $requiredAudiences) (not (hasKey $computedAuth "requiredAudiences")) }}
+    {{- $requiredAudiences = dig "identity" "kubernetes" "audiences" list ($root.Values.global | default dict) }}
+  {{- end }}
   auth:
     type: {{ $auth.type }}
-    {{- if not (or $auth.authorizationServer (dig "enabled" false $auth.tokenExchange)) }}
+    {{- if not (or $auth.authorizationServer (dig "enabled" false ($auth.tokenExchange | default dict))) }}
     forwardToken: {{ $auth.forwardToken }}
     {{- end }}
     {{- if $auth.forwardIdentity }}
@@ -76,12 +88,35 @@ spec:
 {{- end -}}
 
 {{/*
+Merge computed auth into the render's local values map. An explicit empty
+map removes that field, including optional fields nested inside auth.
+*/}}
+{{- define "helm-mcp-lib.musterMCPServer.overlayAuth" -}}
+{{- $auth := .auth -}}
+{{- range $key, $value := .computed -}}
+  {{- if not (kindIs "map" $value) -}}
+    {{- $_ := set $auth $key $value -}}
+  {{- else if empty $value -}}
+    {{- $_ := unset $auth $key -}}
+  {{- else -}}
+    {{- $child := get $auth $key -}}
+    {{- if not (kindIs "map" $child) -}}
+      {{- $child = dict -}}
+      {{- $_ := set $auth $key $child -}}
+    {{- end -}}
+    {{- include "helm-mcp-lib.musterMCPServer.overlayAuth" (dict "auth" $child "computed" $value) -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 The defaults of .Values.muster.mcpServer. schemas/musterMCPServer.schema.json
 documents the same values as its `default`s.
 */}}
 {{- define "helm-mcp-lib.musterMCPServer.defaults" -}}
 enabled: false
 name: ""
+namespace: ""
 displayName: ""
 labels: {}
 description: ""

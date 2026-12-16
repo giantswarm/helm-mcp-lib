@@ -57,11 +57,7 @@ func TestValuesSchemaReferencesEveryFragment(t *testing.T) {
 // closes it with unevaluatedProperties: a key helm-mcp-lib reads is accepted
 // although the chart's values.yaml does not name it, an unknown one is refused.
 func TestChartSchemaTakesLibraryKeysAndRefusesOthers(t *testing.T) {
-	helm := os.Getenv("HELM")
-	if helm == "" {
-		helm = "helm"
-	}
-	run(t, helm, "dependency", "update", chart, "--skip-refresh")
+	helm := prepareExampleChart(t)
 	base := []string{"template", "r", chart, "--set", "oauth.enabled=false"}
 
 	run(t, helm, append(base, "--set", "replicaCount=2", "--set", "observability.otel.endpoint=http://otlp:4317")...)
@@ -70,4 +66,94 @@ func TestChartSchemaTakesLibraryKeysAndRefusesOthers(t *testing.T) {
 	out, err := command.CombinedOutput()
 	require.Error(t, err)
 	require.Contains(t, string(out), "/replicas")
+}
+
+func TestChartSchemaValidatesMCPPortAndNamespace(t *testing.T) {
+	readSchema := func(path string) map[string]any {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		var schema map[string]any
+		require.NoError(t, json.Unmarshal(raw, &schema))
+		return schema
+	}
+	bundle := readSchema(filepath.Join(chart, "values.schema.json"))
+	for fragment, property := range map[string]string{
+		"service.schema.json":         "mcpPort",
+		"musterMCPServer.schema.json": "namespace",
+	} {
+		source := readSchema(filepath.Join(library, "schemas", fragment))
+		require.Equal(t, objectField[map[string]any](t, source, "properties", property),
+			objectField[map[string]any](t, bundle, "$defs", fragment, "properties", property), property)
+	}
+
+	helm := prepareExampleChart(t)
+	base := []string{"template", "r", chart, "--set", "oauth.enabled=false"}
+	run(t, helm, append(base, "--set", "service.mcpPort=8081,muster.mcpServer.namespace=other")...)
+
+	for _, tc := range []struct {
+		value string
+		path  string
+		want  string
+	}{
+		{value: `service.mcpPort="8081"`, path: "/service/mcpPort", want: "integer"},
+		{value: "service.mcpPort=8081.5", path: "/service/mcpPort", want: "integer"},
+		{value: "muster.mcpServer.namespace=123", path: "/muster/mcpServer/namespace", want: "string"},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			command := exec.CommandContext(t.Context(), helm, append(base, "--set-json", tc.value)...)
+			out, err := command.CombinedOutput()
+			require.Error(t, err)
+			require.Contains(t, string(out), tc.path)
+			require.Contains(t, string(out), tc.want)
+		})
+	}
+}
+
+func TestChartRejectsConflictingMCPPorts(t *testing.T) {
+	helm := prepareExampleChart(t)
+	base := []string{"template", "r", chart, "--set", "oauth.enabled=false"}
+	for _, tc := range []struct {
+		name        string
+		args        []string
+		conflicting string
+	}{
+		{name: "HTTP", args: []string{"--set", "service.mcpPort=8080"}, conflicting: "service.port"},
+		{name: "metrics", args: []string{"--set", "service.mcpPort=9464"}, conflicting: "observability.metrics.port"},
+		{
+			name: "extra TCP port",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `service.extraPorts=[{"name":"other","port":8081}]`},
+			conflicting: "service.extraPorts",
+		},
+		{
+			name: "extra UDP port with the same number",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `service.extraPorts=[{"name":"other","port":8081,"protocol":"UDP"}]`},
+			conflicting: "service.extraPorts",
+		},
+		{
+			name: "extra port named mcp",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `service.extraPorts=[{"name":"mcp","port":8082}]`},
+			conflicting: "service.extraPorts",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			command := exec.CommandContext(t.Context(), helm, append(base, tc.args...)...)
+			out, err := command.CombinedOutput()
+			require.Error(t, err)
+			require.Contains(t, string(out), "service.mcpPort")
+			require.Contains(t, string(out), tc.conflicting)
+		})
+	}
+
+	t.Run("metrics disabled and distinct UDP port", func(t *testing.T) {
+		out := run(t, helm, append(base, "--set", "service.mcpPort=9464,observability.metrics.enabled=false",
+			"--set-json", `service.extraPorts=[{"name":"other","port":8082,"protocol":"UDP"}]`)...)
+		service := decodeObjects(t, out)["Service"]
+		ports := objectField[[]any](t, service, "spec", "ports")
+		require.Contains(t, ports, map[string]any{"name": "other", "port": 8082, "protocol": "UDP"})
+		require.Contains(t, ports, map[string]any{"name": "mcp", "port": 9464, "protocol": "TCP", "targetPort": "mcp"})
+	})
 }

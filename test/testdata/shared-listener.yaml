@@ -1,0 +1,305 @@
+---
+# Source: mcp-server/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: r-mcp-server
+  namespace: release-ns
+  labels:
+    app.kubernetes.io/name: "mcp-server"
+    app.kubernetes.io/instance: "r"
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: "Helm"
+    helm.sh/chart: "mcp-server-0.1.0"
+    application.giantswarm.io/team: "bumblebee"
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+    - name: metrics
+      port: 9464
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: "mcp-server"
+    app.kubernetes.io/instance: "r"
+
+
+---
+# Source: mcp-server/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: r-mcp-server
+  namespace: release-ns
+  labels:
+    app.kubernetes.io/name: "mcp-server"
+    app.kubernetes.io/instance: "r"
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: "Helm"
+    helm.sh/chart: "mcp-server-0.1.0"
+    application.giantswarm.io/team: "bumblebee"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: "mcp-server"
+      app.kubernetes.io/instance: "r"
+  template:
+    metadata:
+      annotations:
+        checksum/upstream: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+      labels:
+        app.kubernetes.io/name: "mcp-server"
+        app.kubernetes.io/instance: "r"
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/managed-by: "Helm"
+        helm.sh/chart: "mcp-server-0.1.0"
+        application.giantswarm.io/team: "bumblebee"
+    spec:
+      serviceAccountName: r-mcp-server
+      securityContext:
+        fsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mcp-server
+          image: "example.invalid/mcp-server:0.1.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: OTEL_METRICS_EXPORTER
+              value: prometheus
+            - name: OTEL_EXPORTER_PROMETHEUS_HOST
+              value: 0.0.0.0
+            - name: OTEL_EXPORTER_PROMETHEUS_PORT
+              value: "9464"
+            - name: GOMEMLIMIT
+              value: 217MiB
+            - name: GOGC
+              value: "80"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          startupProbe:
+            failureThreshold: 33
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            limits:
+              cpu: 500m
+              ephemeral-storage: 256Mi
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              ephemeral-storage: 64Mi
+              memory: 128Mi
+          volumeMounts:
+            - mountPath: /tmp
+              name: tmp
+      volumes:
+        - emptyDir: {}
+          name: tmp
+
+
+---
+# Source: mcp-server/templates/mcpserver.yaml
+apiVersion: muster.giantswarm.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: mcp-server
+  namespace: release-ns
+  labels:
+    app.kubernetes.io/instance: r
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: mcp-server
+    app.kubernetes.io/version: 0.1.0
+    application.giantswarm.io/team: bumblebee
+    helm.sh/chart: mcp-server-0.1.0
+    muster.giantswarm.io/type: mcp-server
+spec:
+  type: streamable-http
+  url: http://r-mcp-server.release-ns.svc.cluster.local:8080/mcp
+  autoStart: true
+---
+# Source: mcp-server/templates/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: r-mcp-server
+  namespace: release-ns
+  labels:
+    app.kubernetes.io/name: "mcp-server"
+    app.kubernetes.io/instance: "r"
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: "Helm"
+    helm.sh/chart: "mcp-server-0.1.0"
+    application.giantswarm.io/team: "bumblebee"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: "mcp-server"
+      app.kubernetes.io/instance: "r"
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+      - podSelector:
+          matchLabels:
+            app.kubernetes.io/name: muster
+      - podSelector:
+          matchLabels:
+            app.kubernetes.io/name: agentgateway
+      ports:
+      - port: http
+        protocol: TCP
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/instance: alloy-metrics
+            app.kubernetes.io/name: alloy
+      ports:
+      - port: metrics
+        protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchExpressions:
+              - key: k8s-app
+                operator: In
+                values:
+                  - kube-dns
+                  - coredns
+                  - k8s-dns-node-cache
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+        - port: 1053
+          protocol: UDP
+        - port: 1053
+          protocol: TCP
+
+
+---
+# Source: mcp-server/templates/ciliumnetworkpolicy.yaml
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: r-mcp-server
+  namespace: release-ns
+  labels:
+    app.kubernetes.io/name: "mcp-server"
+    app.kubernetes.io/instance: "r"
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: "Helm"
+    helm.sh/chart: "mcp-server-0.1.0"
+    application.giantswarm.io/team: "bumblebee"
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "mcp-server"
+      app.kubernetes.io/instance: "r"
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: http
+              protocol: TCP
+    - fromEndpoints:
+      - matchLabels:
+          app.kubernetes.io/name: muster
+      - matchLabels:
+          app.kubernetes.io/name: agentgateway
+      toPorts:
+      - ports:
+        - port: http
+          protocol: TCP
+    - fromEndpoints:
+      - matchLabels:
+          app.kubernetes.io/instance: alloy-metrics
+          app.kubernetes.io/name: alloy
+          io.kubernetes.pod.namespace: kube-system
+      toPorts:
+      - ports:
+        - port: metrics
+          protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: coredns
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: k8s-dns-node-cache
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+            - port: "1053"
+              protocol: UDP
+            - port: "1053"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"

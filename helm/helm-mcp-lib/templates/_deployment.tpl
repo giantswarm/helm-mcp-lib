@@ -58,6 +58,24 @@ the dict helm-mcp-lib.deployment takes.
 {{- $add = omit . "ctx" -}}
 {{- end -}}
 {{- $value := include "helm-mcp-lib.workload.values" $root | fromJson -}}
+{{- $initContainers := concat ($add.initContainers | default list) $value.initContainers -}}
+{{- $extraContainers := concat ($add.containers | default list) $value.extraContainers -}}
+{{- $mcpPort := int (dig "mcpPort" 0 ($root.Values.service | default dict)) -}}
+{{- if $mcpPort -}}
+  {{- range $kind, $containers := dict "containers" $extraContainers "initContainers" $initContainers -}}
+    {{- range $container := $containers -}}
+      {{- $runsWithServer := or (eq $kind "containers") (eq $container.restartPolicy "Always") -}}
+      {{- range $container.ports -}}
+        {{- if eq .name "mcp" -}}
+          {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by container %q" $container.name) -}}
+        {{- end -}}
+        {{- if and $runsWithServer (eq $mcpPort (int .containerPort)) (eq (.protocol | default "TCP") "TCP") -}}
+          {{- fail (printf "service.mcpPort %d conflicts with the TCP port in container %q" $mcpPort $container.name) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $annotations := dict -}}
 {{- with (include "helm-mcp-lib.oauth.encryptionKey" $root | fromJson).checksum -}}
 {{- $_ := set $annotations "checksum/oauth-encryption-key" . -}}
@@ -87,13 +105,13 @@ spec:
   {{- end }}
   securityContext:
     {{- include "helm-mcp-lib.podSecurityContext" $root | nindent 4 }}
-  {{- with concat ($add.initContainers | default list) $value.initContainers }}
+  {{- with $initContainers }}
   initContainers:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   containers:
     - {{ include "helm-mcp-lib.container" . | nindent 6 | trim }}
-    {{- with concat ($add.containers | default list) $value.extraContainers }}
+    {{- with $extraContainers }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   {{- with include "helm-mcp-lib.volumes" . | fromYamlArray }}
@@ -120,7 +138,8 @@ spec:
 
 {{/*
 The server container, named after the chart as in helm create. Its http port
-is service.port, which the Service targets by name.
+is service.port. While service.mcpPort is set, the container also has an mcp
+port. The Service targets both by name.
 */}}
 {{- define "helm-mcp-lib.container" -}}
 {{- $root := . -}}
@@ -148,6 +167,21 @@ ports:
   - name: http
     containerPort: {{ int $service.port }}
     protocol: TCP
+  {{- if $service.mcpPort }}
+    {{- $mcpPort := int $service.mcpPort }}
+    {{- include "helm-mcp-lib.mcp.validatePort" (dict "port" $mcpPort "service" $service "metrics" $metrics) }}
+    {{- range $index, $port := $add.ports }}
+      {{- if eq $port.name "mcp" }}
+        {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by ports[%d]" $index) }}
+      {{- end }}
+      {{- if eq $mcpPort (int $port.containerPort) }}
+        {{- fail (printf "service.mcpPort %d conflicts with the container port at ports[%d]" $mcpPort $index) }}
+      {{- end }}
+    {{- end }}
+  - name: mcp
+    containerPort: {{ $mcpPort }}
+    protocol: TCP
+  {{- end }}
   {{- if $metrics.enabled }}
   - name: metrics
     containerPort: {{ int $metrics.port }}
