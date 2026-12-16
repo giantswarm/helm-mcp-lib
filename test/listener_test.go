@@ -58,9 +58,13 @@ func TestDedicatedMCPListener(t *testing.T) {
 	t.Run("caller ingress", func(t *testing.T) {
 		baseline := sharedListenerObjects(t)
 		networkIngress := objectField[[]any](t, baseline["NetworkPolicy"], "spec", "ingress")
+		networkCallerRule := objectField[map[string]any](t, networkIngress[0])
+		networkCallerRule["from"] = objectField[[]any](t, networkCallerRule, "from")[:1]
 		networkPorts := objectField[[]any](t, networkIngress[0], "ports")
 		networkPorts[0] = map[string]any{"port": "mcp", "protocol": "TCP"}
 		ciliumIngress := objectField[[]any](t, baseline["CiliumNetworkPolicy"], "spec", "ingress")
+		ciliumCallerRule := objectField[map[string]any](t, ciliumIngress[1])
+		ciliumCallerRule["fromEndpoints"] = objectField[[]any](t, ciliumCallerRule, "fromEndpoints")[:1]
 		ciliumToPorts := objectField[[]any](t, ciliumIngress[1], "toPorts")
 		ciliumPorts := objectField[[]any](t, ciliumToPorts[0], "ports")
 		ciliumPorts[0] = map[string]any{"port": "mcp", "protocol": "TCP"}
