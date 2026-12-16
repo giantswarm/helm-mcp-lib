@@ -105,12 +105,27 @@ func TestMCPServerDictMergesComputedFields(t *testing.T) {
 		writeTemplate(t, consumer, "mcpserver", `
 {{- $auth := dict "authorizationServer" (dict "issuer" "https://computed.example.com") "forwardIdentity" true -}}
 {{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}`)
-		server := decodeObjects(t, run(t, helm, base...))["MCPServer"]
-		auth := objectField[map[string]any](t, server, "spec", "auth")
-		require.NotContains(t, auth, "forwardToken")
-		require.Equal(t, true, auth["forwardIdentity"])
-		require.Equal(t, map[string]any{"issuer": "https://computed.example.com"}, auth["authorizationServer"])
-		require.Equal(t, []any{"kubernetes", "mcp"}, auth["requiredAudiences"])
+		for _, tc := range []struct {
+			name      string
+			args      []string
+			audiences []any
+		}{
+			{name: "falls back to platform audiences", audiences: []any{"kubernetes", "mcp"}},
+			{
+				name:      "preserves audiences from values",
+				args:      []string{"--set-json", `muster.mcpServer.auth.requiredAudiences=["values-audience"]`},
+				audiences: []any{"values-audience"},
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				server := decodeObjects(t, run(t, helm, append(base, tc.args...)...))["MCPServer"]
+				auth := objectField[map[string]any](t, server, "spec", "auth")
+				require.NotContains(t, auth, "forwardToken")
+				require.Equal(t, true, auth["forwardIdentity"])
+				require.Equal(t, map[string]any{"issuer": "https://computed.example.com"}, auth["authorizationServer"])
+				require.Equal(t, tc.audiences, auth["requiredAudiences"])
+			})
+		}
 	})
 	t.Run("empty computed authorization server clears a values pin", func(t *testing.T) {
 		writeTemplate(t, consumer, "mcpserver", `
