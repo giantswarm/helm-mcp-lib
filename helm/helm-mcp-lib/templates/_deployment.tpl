@@ -149,14 +149,18 @@ ports:
   - name: http
     containerPort: {{ int $service.port }}
     protocol: TCP
-  {{- with $service.mcpPort }}
+  {{- if $service.mcpPort }}
+    {{- $mcpPort := int $service.mcpPort }}
     {{- range $index, $port := $add.ports }}
       {{- if eq $port.name "mcp" }}
         {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by ports[%d]" $index) }}
       {{- end }}
+      {{- if and (eq $mcpPort (int $port.containerPort)) (eq ($port.protocol | default "TCP") "TCP") }}
+        {{- fail (printf "service.mcpPort %d conflicts with the TCP container port at ports[%d]" $mcpPort $index) }}
+      {{- end }}
     {{- end }}
   - name: mcp
-    containerPort: {{ int . }}
+    containerPort: {{ $mcpPort }}
     protocol: TCP
   {{- end }}
   {{- if $metrics.enabled }}

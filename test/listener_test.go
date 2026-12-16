@@ -137,33 +137,55 @@ func TestMCPServerDictMergesComputedFields(t *testing.T) {
 		require.NotContains(t, auth, "authorizationServer")
 		require.Equal(t, true, auth["forwardToken"])
 	})
-	t.Run("empty computed audiences override values and platform defaults", func(t *testing.T) {
+	t.Run("computed auth clears forwarding settings for another namespace", func(t *testing.T) {
 		writeTemplate(t, consumer, "mcpserver", `
-{{- $auth := dict "requiredAudiences" (list) "forwardToken" false -}}
+{{- $auth := dict "forwardToken" false "forwardIdentity" false "requiredAudiences" (list) "providerApps" (list) "tokenExchange" (dict) -}}
 {{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}`)
 		out := run(t, helm, append(base, "--set", "muster.mcpServer.namespace=other",
+			"--set-json", `muster.mcpServer.auth.providerApps=["values-app"]`,
 			"--set-json", `muster.mcpServer.auth.requiredAudiences=["values-audience"]`)...)
 		server := decodeObjects(t, out)["MCPServer"]
 		auth := objectField[map[string]any](t, server, "spec", "auth")
 		require.NotContains(t, auth, "requiredAudiences")
+		require.NotContains(t, auth, "providerApps")
 		require.Equal(t, false, auth["forwardToken"])
 	})
 }
 
-func TestDeploymentRejectsComputedMCPPortNameConflict(t *testing.T) {
+func TestDeploymentRejectsComputedMCPPortConflicts(t *testing.T) {
 	helm := prepareExampleChart(t)
 	consumer := t.TempDir()
 	require.NoError(t, os.CopyFS(consumer, os.DirFS(chart)))
-	writeTemplate(t, consumer, "deployment", `
-{{- $ports := list (dict "name" "mcp" "containerPort" 8081 "protocol" "TCP") -}}
-{{ include "helm-mcp-lib.deployment" (dict "ctx" . "ports" $ports) }}`)
 	base := []string{"template", "r", consumer, "--set", "oauth.enabled=false", "--show-only", "templates/deployment.yaml"}
-	run(t, helm, base...)
 
-	command := exec.CommandContext(t.Context(), helm, append(base, "--set", "service.mcpPort=8081")...)
-	out, err := command.CombinedOutput()
-	require.Error(t, err)
-	require.Contains(t, string(out), "service.mcpPort reserves the container port name mcp")
+	for _, tc := range []struct {
+		name string
+		port string
+		want string
+	}{
+		{name: "duplicate name", port: `{"name":"mcp","containerPort":8082}`, want: "service.mcpPort reserves the container port name mcp"},
+		{name: "duplicate TCP number", port: `{"name":"legacy-mcp","containerPort":8081,"protocol":"TCP"}`, want: "service.mcpPort 8081 conflicts with the TCP container port at ports[0]"},
+		{name: "omitted protocol defaults to TCP", port: `{"name":"legacy-mcp","containerPort":8081}`, want: "service.mcpPort 8081 conflicts with the TCP container port at ports[0]"},
+		{name: "same number with UDP", port: `{"name":"other","containerPort":8081,"protocol":"UDP"}`},
+		{name: "distinct TCP number", port: `{"name":"other","containerPort":8082,"protocol":"TCP"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeTemplate(t, consumer, "deployment", `
+{{- $port := fromJson `+"`"+tc.port+"`"+` -}}
+{{ include "helm-mcp-lib.deployment" (dict "ctx" . "ports" (list $port)) }}`)
+			run(t, helm, base...)
+
+			args := append(base, "--set", "service.mcpPort=8081")
+			if tc.want == "" {
+				run(t, helm, args...)
+				return
+			}
+			command := exec.CommandContext(t.Context(), helm, args...)
+			out, err := command.CombinedOutput()
+			require.Error(t, err)
+			require.Contains(t, string(out), tc.want)
+		})
+	}
 }
 
 func TestPolicyDictAppendsComputedRules(t *testing.T) {
