@@ -197,6 +197,16 @@ dict also skips the platform audience fallback.
 {{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth "labels" (dict "example.com/visibility" "internal")) }}
 ```
 
+When OAuth is enabled and `muster.mcpServer.namespace` places the object outside
+muster's own namespace, muster requires token and identity forwarding to be off
+and required audiences to be empty. The platform's audience defaults can be
+cleared in the dict. See [muster's namespace validation](https://github.com/giantswarm/muster/blob/v5.78.0/internal/api/mcpserver_namespace.go#L203).
+
+```yaml
+{{- $auth := dict "forwardToken" false "forwardIdentity" false "requiredAudiences" (list) -}}
+{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}
+```
+
 The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
 schema references at its root ([docs/schema.md](schema.md)).
 

@@ -22,7 +22,7 @@ func TestSharedMCPListenerPreservesRenderedObjects(t *testing.T) {
 
 func TestDedicatedMCPListener(t *testing.T) {
 	helm := prepareExampleChart(t)
-	objects := renderListenerObjects(t, helm, "--set", "service.port=8090,service.mcpPort=8081,mcp.path=/tools,muster.mcpServer.namespace=other")
+	objects := renderListenerObjects(t, helm, "--set", "service.port=8090,service.mcpPort=8081")
 
 	t.Run("named ports", func(t *testing.T) {
 		pod := objectField[map[string]any](t, objects["Deployment"], "spec", "template", "spec")
@@ -40,12 +40,13 @@ func TestDedicatedMCPListener(t *testing.T) {
 		}, objectField[[]any](t, objects["Service"], "spec", "ports"))
 	})
 	t.Run("registration with both overrides", func(t *testing.T) {
+		server := renderListenerObjects(t, helm, "--set", "service.mcpPort=8081,mcp.path=/tools,muster.mcpServer.namespace=other")["MCPServer"]
 		require.Equal(t, "http://r-mcp-server.release-ns.svc.cluster.local:8081/tools",
-			objectField[string](t, objects["MCPServer"], "spec", "url"))
-		require.Equal(t, "other", objectField[string](t, objects["MCPServer"], "metadata", "namespace"))
+			objectField[string](t, server, "spec", "url"))
+		require.Equal(t, "other", objectField[string](t, server, "metadata", "namespace"))
 	})
 	t.Run("registration with dedicated port alone", func(t *testing.T) {
-		server := renderListenerObjects(t, helm, "--set", "service.mcpPort=8081")["MCPServer"]
+		server := objects["MCPServer"]
 		require.Equal(t, "release-ns", objectField[string](t, server, "metadata", "namespace"))
 		require.Equal(t, "http://r-mcp-server.release-ns.svc.cluster.local:8081/mcp", objectField[string](t, server, "spec", "url"))
 	})
@@ -109,6 +110,7 @@ func TestMCPServerDictMergesComputedFields(t *testing.T) {
 		require.NotContains(t, auth, "forwardToken")
 		require.Equal(t, true, auth["forwardIdentity"])
 		require.Equal(t, map[string]any{"issuer": "https://computed.example.com"}, auth["authorizationServer"])
+		require.Equal(t, []any{"kubernetes", "mcp"}, auth["requiredAudiences"])
 	})
 	t.Run("empty computed authorization server clears a values pin", func(t *testing.T) {
 		writeTemplate(t, consumer, "mcpserver", `
