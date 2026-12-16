@@ -15,8 +15,8 @@ service.extraPorts. Call with the root context.
     {{- fail (printf "service.mcpPort %d conflicts with observability.metrics.port" $mcpPort) -}}
   {{- end -}}
   {{- range $index, $port := $service.extraPorts -}}
-    {{- if and (eq $mcpPort (int $port.port)) (eq ($port.protocol | default "TCP") "TCP") -}}
-      {{- fail (printf "service.mcpPort %d conflicts with the TCP port at service.extraPorts[%d]" $mcpPort $index) -}}
+    {{- if eq $mcpPort (int $port.port) -}}
+      {{- fail (printf "service.mcpPort %d conflicts with the port at service.extraPorts[%d]" $mcpPort $index) -}}
     {{- end -}}
     {{- if eq $port.name "mcp" -}}
       {{- fail (printf "service.mcpPort reserves the port name mcp, also used by service.extraPorts[%d]" $index) -}}

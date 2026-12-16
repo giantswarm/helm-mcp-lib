@@ -109,6 +109,12 @@ func TestChartRejectsConflictingMCPPorts(t *testing.T) {
 			conflicting: "service.extraPorts",
 		},
 		{
+			name: "extra UDP port with the same number",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `service.extraPorts=[{"name":"other","port":8081,"protocol":"UDP"}]`},
+			conflicting: "service.extraPorts",
+		},
+		{
 			name: "extra port named mcp",
 			args: []string{"--set", "service.mcpPort=8081",
 				"--set-json", `service.extraPorts=[{"name":"mcp","port":8082}]`},
@@ -124,8 +130,12 @@ func TestChartRejectsConflictingMCPPorts(t *testing.T) {
 		})
 	}
 
-	t.Run("metrics disabled and distinct protocol", func(t *testing.T) {
-		run(t, helm, append(base, "--set", "service.mcpPort=9464,observability.metrics.enabled=false",
-			"--set-json", `service.extraPorts=[{"name":"other","port":9464,"protocol":"UDP"}]`)...)
+	t.Run("metrics disabled and distinct UDP port", func(t *testing.T) {
+		out := run(t, helm, append(base, "--set", "service.mcpPort=9464,observability.metrics.enabled=false",
+			"--set-json", `service.extraPorts=[{"name":"other","port":8082,"protocol":"UDP"}]`)...)
+		service := decodeObjects(t, out)["Service"]
+		ports := objectField[[]any](t, service, "spec", "ports")
+		require.Contains(t, ports, map[string]any{"name": "other", "port": 8082, "protocol": "UDP"})
+		require.Contains(t, ports, map[string]any{"name": "mcp", "port": 9464, "protocol": "TCP", "targetPort": "mcp"})
 	})
 }

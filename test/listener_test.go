@@ -142,12 +142,14 @@ func TestMCPServerDictMergesComputedFields(t *testing.T) {
 {{- $auth := dict "forwardToken" false "forwardIdentity" false "requiredAudiences" (list) "providerApps" (list) "tokenExchange" (dict) -}}
 {{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}`)
 		out := run(t, helm, append(base, "--set", "muster.mcpServer.namespace=other",
+			"--set", "muster.mcpServer.auth.tokenExchange.enabled=true",
 			"--set-json", `muster.mcpServer.auth.providerApps=["values-app"]`,
 			"--set-json", `muster.mcpServer.auth.requiredAudiences=["values-audience"]`)...)
 		server := decodeObjects(t, out)["MCPServer"]
 		auth := objectField[map[string]any](t, server, "spec", "auth")
 		require.NotContains(t, auth, "requiredAudiences")
 		require.NotContains(t, auth, "providerApps")
+		require.NotContains(t, auth, "tokenExchange")
 		require.Equal(t, false, auth["forwardToken"])
 	})
 }
@@ -164,10 +166,11 @@ func TestDeploymentRejectsComputedMCPPortConflicts(t *testing.T) {
 		want string
 	}{
 		{name: "duplicate name", port: `{"name":"mcp","containerPort":8082}`, want: "service.mcpPort reserves the container port name mcp"},
-		{name: "duplicate TCP number", port: `{"name":"legacy-mcp","containerPort":8081,"protocol":"TCP"}`, want: "service.mcpPort 8081 conflicts with the TCP container port at ports[0]"},
-		{name: "omitted protocol defaults to TCP", port: `{"name":"legacy-mcp","containerPort":8081}`, want: "service.mcpPort 8081 conflicts with the TCP container port at ports[0]"},
-		{name: "same number with UDP", port: `{"name":"other","containerPort":8081,"protocol":"UDP"}`},
+		{name: "duplicate TCP number", port: `{"name":"legacy-mcp","containerPort":8081,"protocol":"TCP"}`, want: "service.mcpPort 8081 conflicts with the container port at ports[0]"},
+		{name: "omitted protocol", port: `{"name":"legacy-mcp","containerPort":8081}`, want: "service.mcpPort 8081 conflicts with the container port at ports[0]"},
+		{name: "same number with UDP", port: `{"name":"other","containerPort":8081,"protocol":"UDP"}`, want: "service.mcpPort 8081 conflicts with the container port at ports[0]"},
 		{name: "distinct TCP number", port: `{"name":"other","containerPort":8082,"protocol":"TCP"}`},
+		{name: "distinct UDP number", port: `{"name":"other","containerPort":8082,"protocol":"UDP"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			writeTemplate(t, consumer, "deployment", `
@@ -177,7 +180,14 @@ func TestDeploymentRejectsComputedMCPPortConflicts(t *testing.T) {
 
 			args := append(base, "--set", "service.mcpPort=8081")
 			if tc.want == "" {
-				run(t, helm, args...)
+				deployment := decodeObjects(t, run(t, helm, args...))["Deployment"]
+				containers := objectField[[]any](t, deployment, "spec", "template", "spec", "containers")
+				require.NotEmpty(t, containers)
+				ports := objectField[[]any](t, containers[0], "ports")
+				var computed map[string]any
+				require.NoError(t, yaml.Unmarshal([]byte(tc.port), &computed))
+				require.Contains(t, ports, computed)
+				require.Contains(t, ports, map[string]any{"name": "mcp", "containerPort": 8081, "protocol": "TCP"})
 				return
 			}
 			command := exec.CommandContext(t.Context(), helm, args...)

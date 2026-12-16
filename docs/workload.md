@@ -63,7 +63,8 @@ as in `helm create`. Set `service.mcpPort` when the server listens for MCP on a
 separate port. The container declares that port as `mcp`, and the Service targets
 it by name. Configure the application to listen on the same port. When adopting
 this setting, remove entries from the Deployment dict's `ports` list that use
-the name `mcp` or the same TCP port number.
+the name `mcp` or the same port number, even on a different protocol. Helm 3
+merges container ports by number during upgrades.
 
 ## Values
 

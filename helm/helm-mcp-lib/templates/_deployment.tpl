@@ -155,8 +155,8 @@ ports:
       {{- if eq $port.name "mcp" }}
         {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by ports[%d]" $index) }}
       {{- end }}
-      {{- if and (eq $mcpPort (int $port.containerPort)) (eq ($port.protocol | default "TCP") "TCP") }}
-        {{- fail (printf "service.mcpPort %d conflicts with the TCP container port at ports[%d]" $mcpPort $index) }}
+      {{- if eq $mcpPort (int $port.containerPort) }}
+        {{- fail (printf "service.mcpPort %d conflicts with the container port at ports[%d]" $mcpPort $index) }}
       {{- end }}
     {{- end }}
   - name: mcp

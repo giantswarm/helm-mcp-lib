@@ -75,8 +75,9 @@ appends `service.extraPorts` as written.
 | `observability.metrics.enabled` | `true` |
 | `observability.metrics.port` | `9464` |
 
-Use a distinct TCP Service port for `service.mcpPort` and reserve the port name
-`mcp` for the library when the dedicated listener is enabled.
+Reserve the port name `mcp` and use a distinct Service port number across all
+protocols when enabling `service.mcpPort`. Helm 3 merges Service ports by
+number during upgrades.
 
 The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
 schema references at its root ([docs/schema.md](schema.md)).
