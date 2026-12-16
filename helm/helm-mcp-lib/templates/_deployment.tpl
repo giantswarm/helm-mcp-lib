@@ -62,13 +62,16 @@ the dict helm-mcp-lib.deployment takes.
 {{- $extraContainers := concat ($add.containers | default list) $value.extraContainers -}}
 {{- $mcpPort := int (dig "mcpPort" 0 ($root.Values.service | default dict)) -}}
 {{- if $mcpPort -}}
-  {{- range $container := concat $initContainers $extraContainers -}}
-    {{- range $container.ports -}}
-      {{- if eq .name "mcp" -}}
-        {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by container %q" $container.name) -}}
-      {{- end -}}
-      {{- if and (eq $mcpPort (int .containerPort)) (eq (.protocol | default "TCP") "TCP") -}}
-        {{- fail (printf "service.mcpPort %d conflicts with the TCP port in container %q" $mcpPort $container.name) -}}
+  {{- range $kind, $containers := dict "containers" $extraContainers "initContainers" $initContainers -}}
+    {{- range $container := $containers -}}
+      {{- $runsWithServer := or (eq $kind "containers") (eq $container.restartPolicy "Always") -}}
+      {{- range $container.ports -}}
+        {{- if eq .name "mcp" -}}
+          {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by container %q" $container.name) -}}
+        {{- end -}}
+        {{- if and $runsWithServer (eq $mcpPort (int .containerPort)) (eq (.protocol | default "TCP") "TCP") -}}
+          {{- fail (printf "service.mcpPort %d conflicts with the TCP port in container %q" $mcpPort $container.name) -}}
+        {{- end -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}

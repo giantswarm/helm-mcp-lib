@@ -65,8 +65,9 @@ it by name. Configure the application to listen on the same port. When adopting
 this setting, remove entries from the Deployment dict's `ports` list that use
 the name `mcp` or the same port number, even on a different protocol. Helm 3
 merges container ports by number during upgrades. Reserve the name `mcp`
-and the dedicated TCP port number across the pod, including sidecars and init
-containers.
+across the pod. Sidecars, including init containers with `restartPolicy: Always`,
+must use a different TCP port number. Regular init containers finish before the
+server starts and can reuse the number. See [Kubernetes sidecar lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/#sidecar-containers-and-pod-lifecycle).
 
 ## Values
 

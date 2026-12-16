@@ -223,10 +223,12 @@ func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
 	require.NoError(t, os.CopyFS(consumer, os.DirFS(chart)))
 	writeTemplate(t, consumer, "service", "")
 	for _, tc := range []struct {
-		name     string
-		args     []string
-		template string
-		want     string
+		name      string
+		args      []string
+		template  string
+		want      string
+		container string
+		protocol  string
 	}{
 		{name: "HTTP port", args: []string{"--set", "service.mcpPort=8080"}, want: "conflicts with service.port"},
 		{name: "metrics port", args: []string{"--set", "service.mcpPort=9464"}, want: "conflicts with observability.metrics.port"},
@@ -249,15 +251,24 @@ func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
 			want: `8081 conflicts with the TCP port in container "sidecar"`,
 		},
 		{
-			name: "init container defaults to TCP",
+			name: "restartable init container defaults to TCP",
 			args: []string{"--set", "service.mcpPort=8081",
-				"--set-json", `initContainers=[{"name":"init","image":"example.invalid/init","ports":[{"name":"other","containerPort":8081}]}]`},
+				"--set-json", `initContainers=[{"name":"init","image":"example.invalid/init","restartPolicy":"Always","ports":[{"name":"other","containerPort":8081}]}]`},
 			want: `8081 conflicts with the TCP port in container "init"`,
+		},
+		{
+			name: "regular init container TCP on the same number",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `initContainers=[{"name":"init","image":"example.invalid/init","ports":[{"name":"other","containerPort":8081,"protocol":"TCP"}]}]`},
+			container: "initContainers",
+			protocol:  "TCP",
 		},
 		{
 			name: "sidecar UDP on the same number",
 			args: []string{"--set", "service.mcpPort=8081",
 				"--set-json", `extraContainers=[{"name":"sidecar","image":"example.invalid/sidecar","ports":[{"name":"other","containerPort":8081,"protocol":"UDP"}]}]`},
+			container: "containers",
+			protocol:  "UDP",
 		},
 		{
 			name: "computed sidecar port name",
@@ -284,10 +295,10 @@ func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
 			args := append(base, tc.args...)
 			if tc.want == "" {
 				deployment := decodeObjects(t, run(t, helm, args...))["Deployment"]
-				containers := objectField[[]any](t, deployment, "spec", "template", "spec", "containers")
-				require.Len(t, containers, 2)
-				require.Contains(t, objectField[[]any](t, containers[1], "ports"),
-					map[string]any{"name": "other", "containerPort": 8081, "protocol": "UDP"})
+				containers := objectField[[]any](t, deployment, "spec", "template", "spec", tc.container)
+				require.NotEmpty(t, containers)
+				require.Contains(t, objectField[[]any](t, containers[len(containers)-1], "ports"),
+					map[string]any{"name": "other", "containerPort": 8081, "protocol": tc.protocol})
 				return
 			}
 			command := exec.CommandContext(t.Context(), helm, args...)
