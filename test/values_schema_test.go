@@ -91,3 +91,41 @@ func TestChartSchemaValidatesMCPPortAndNamespace(t *testing.T) {
 		})
 	}
 }
+
+func TestChartRejectsConflictingMCPPorts(t *testing.T) {
+	helm := prepareExampleChart(t)
+	base := []string{"template", "r", chart, "--set", "oauth.enabled=false"}
+	for _, tc := range []struct {
+		name        string
+		args        []string
+		conflicting string
+	}{
+		{name: "HTTP", args: []string{"--set", "service.mcpPort=8080"}, conflicting: "service.port"},
+		{name: "metrics", args: []string{"--set", "service.mcpPort=9464"}, conflicting: "observability.metrics.port"},
+		{
+			name: "extra TCP port",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `service.extraPorts=[{"name":"other","port":8081}]`},
+			conflicting: "service.extraPorts",
+		},
+		{
+			name: "extra port named mcp",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `service.extraPorts=[{"name":"mcp","port":8082}]`},
+			conflicting: "service.extraPorts",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			command := exec.CommandContext(t.Context(), helm, append(base, tc.args...)...)
+			out, err := command.CombinedOutput()
+			require.Error(t, err)
+			require.Contains(t, string(out), "service.mcpPort")
+			require.Contains(t, string(out), tc.conflicting)
+		})
+	}
+
+	t.Run("metrics disabled and distinct protocol", func(t *testing.T) {
+		run(t, helm, append(base, "--set", "service.mcpPort=9464,observability.metrics.enabled=false",
+			"--set-json", `service.extraPorts=[{"name":"other","port":9464,"protocol":"UDP"}]`)...)
+	})
+}

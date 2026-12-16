@@ -6,6 +6,23 @@ service.extraPorts. Call with the root context.
 {{- define "helm-mcp-lib.service" -}}
 {{- $service := include "helm-mcp-lib.service.values" . | fromJson -}}
 {{- $metrics := include "helm-mcp-lib.metrics.values" . | fromJson -}}
+{{- $mcpPort := int $service.mcpPort -}}
+{{- if $mcpPort -}}
+  {{- if eq $mcpPort (int $service.port) -}}
+    {{- fail (printf "service.mcpPort %d conflicts with service.port" $mcpPort) -}}
+  {{- end -}}
+  {{- if and $metrics.enabled (eq $mcpPort (int $metrics.port)) -}}
+    {{- fail (printf "service.mcpPort %d conflicts with observability.metrics.port" $mcpPort) -}}
+  {{- end -}}
+  {{- range $index, $port := $service.extraPorts -}}
+    {{- if and (eq $mcpPort (int $port.port)) (eq ($port.protocol | default "TCP") "TCP") -}}
+      {{- fail (printf "service.mcpPort %d conflicts with the TCP port at service.extraPorts[%d]" $mcpPort $index) -}}
+    {{- end -}}
+    {{- if eq $port.name "mcp" -}}
+      {{- fail (printf "service.mcpPort reserves the port name mcp, also used by service.extraPorts[%d]" $index) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 apiVersion: v1
 kind: Service
 metadata:
@@ -20,9 +37,9 @@ spec:
       port: {{ int $service.port }}
       targetPort: http
       protocol: TCP
-    {{- with $service.mcpPort }}
+    {{- if $mcpPort }}
     - name: mcp
-      port: {{ int . }}
+      port: {{ $mcpPort }}
       targetPort: mcp
       protocol: TCP
     {{- end }}

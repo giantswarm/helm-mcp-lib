@@ -54,7 +54,16 @@ spec:
   {{- end }}
   {{- end }}
   {{- if $oauth.enabled }}
-  {{- $auth := mergeOverwrite $server.auth ($add.auth | default dict) }}
+  {{- $auth := $server.auth }}
+  {{- with $add.auth }}
+    {{- /* An empty auth map field explicitly clears the field from values. */}}
+    {{- range $key, $value := . }}
+      {{- if and (kindIs "map" $value) (empty $value) }}
+        {{- $_ := unset $auth $key }}
+      {{- end }}
+    {{- end }}
+    {{- $auth = mergeOverwrite $auth . }}
+  {{- end }}
   {{- $requiredAudiences := $auth.requiredAudiences | default (dig "identity" "kubernetes" "audiences" list ($root.Values.global | default dict)) }}
   auth:
     type: {{ $auth.type }}

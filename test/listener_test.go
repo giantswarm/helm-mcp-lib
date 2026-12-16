@@ -66,25 +66,52 @@ func TestMCPServerDictMergesComputedFields(t *testing.T) {
 	helm := prepareExampleChart(t)
 	consumer := t.TempDir()
 	require.NoError(t, os.CopyFS(consumer, os.DirFS(chart)))
-	writeTemplate(t, consumer, "mcpserver", `{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "labels" (dict "shared" "computed" "computed-only" "yes") "auth" (dict "providerApps" (list "computed-app") "requiredAudiences" (list "computed-audience") "forwardToken" false)) }}`)
-
-	out := run(t, helm, "template", "r", consumer, "--namespace", "release-ns",
+	base := []string{"template", "r", consumer, "--namespace", "release-ns",
 		"-f", filepath.Join(chart, "tests", "values", "platform.yaml"),
 		"--show-only", "templates/mcpserver.yaml",
-		"--set", "muster.mcpServer.enabled=true,muster.mcpServer.auth.forwardIdentity=true",
-		"--set-json", `muster.mcpServer.labels={"shared":"values","values-only":"yes"}`,
-		"--set-json", `muster.mcpServer.auth.providerApps=["values-app"]`,
-		"--set-json", `muster.mcpServer.auth.requiredAudiences=["values-audience"]`)
-	server := decodeObjects(t, out)["MCPServer"]
-	labels := objectField[map[string]any](t, server, "metadata", "labels")
-	require.Subset(t, labels, map[string]any{
-		"shared": "computed", "computed-only": "yes", "values-only": "yes",
-		"muster.giantswarm.io/type": "mcp-server",
+		"--set", "muster.mcpServer.enabled=true"}
+
+	t.Run("computed labels and forwarding", func(t *testing.T) {
+		writeTemplate(t, consumer, "mcpserver", `
+{{- $labels := dict "shared" "computed" "computed-only" "yes" -}}
+{{- $auth := dict "providerApps" (list "computed-app") "requiredAudiences" (list "computed-audience") "forwardToken" true -}}
+{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "labels" $labels "auth" $auth) }}`)
+		out := run(t, helm, append(base,
+			"--set", "muster.mcpServer.auth.forwardToken=false",
+			"--set-json", `muster.mcpServer.labels={"shared":"values","values-only":"yes"}`,
+			"--set-json", `muster.mcpServer.auth.providerApps=["values-app"]`,
+			"--set-json", `muster.mcpServer.auth.requiredAudiences=["values-audience"]`)...)
+		server := decodeObjects(t, out)["MCPServer"]
+		labels := objectField[map[string]any](t, server, "metadata", "labels")
+		require.Subset(t, labels, map[string]any{
+			"shared": "computed", "computed-only": "yes", "values-only": "yes",
+			"muster.giantswarm.io/type": "mcp-server",
+		})
+		require.Equal(t, map[string]any{
+			"type": "oauth", "forwardToken": true,
+			"providerApps": []any{"computed-app"}, "requiredAudiences": []any{"computed-audience"},
+		}, objectField[map[string]any](t, server, "spec", "auth"))
 	})
-	require.Equal(t, map[string]any{
-		"type": "oauth", "forwardToken": false, "forwardIdentity": true,
-		"providerApps": []any{"computed-app"}, "requiredAudiences": []any{"computed-audience"},
-	}, objectField[map[string]any](t, server, "spec", "auth"))
+	t.Run("computed authorization server suppresses token forwarding", func(t *testing.T) {
+		writeTemplate(t, consumer, "mcpserver", `
+{{- $auth := dict "authorizationServer" (dict "issuer" "https://computed.example.com") "forwardIdentity" true -}}
+{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}`)
+		server := decodeObjects(t, run(t, helm, base...))["MCPServer"]
+		auth := objectField[map[string]any](t, server, "spec", "auth")
+		require.NotContains(t, auth, "forwardToken")
+		require.Equal(t, true, auth["forwardIdentity"])
+		require.Equal(t, map[string]any{"issuer": "https://computed.example.com"}, auth["authorizationServer"])
+	})
+	t.Run("empty computed authorization server clears a values pin", func(t *testing.T) {
+		writeTemplate(t, consumer, "mcpserver", `
+{{- $auth := dict "authorizationServer" (dict) -}}
+{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}`)
+		out := run(t, helm, append(base, "--set", "muster.mcpServer.auth.authorizationServer.issuer=https://values.example.com")...)
+		server := decodeObjects(t, out)["MCPServer"]
+		auth := objectField[map[string]any](t, server, "spec", "auth")
+		require.NotContains(t, auth, "authorizationServer")
+		require.Equal(t, true, auth["forwardToken"])
+	})
 }
 
 func TestPolicyDictAppendsComputedRules(t *testing.T) {

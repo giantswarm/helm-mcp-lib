@@ -75,6 +75,9 @@ appends `service.extraPorts` as written.
 | `observability.metrics.enabled` | `true` |
 | `observability.metrics.port` | `9464` |
 
+Use a distinct TCP Service port for `service.mcpPort` and reserve the port name
+`mcp` for the library when the dedicated listener is enabled.
+
 The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
 schema references at its root ([docs/schema.md](schema.md)).
 
@@ -98,6 +101,8 @@ schema references at its root ([docs/schema.md](schema.md)).
 
 Each of `httpRoute.rules`, with its `matches` and `filters` as in `helm create`, sends
 requests to the Service's `http` port; the library adds the `backendRefs`.
+To expose a dedicated MCP listener through a Gateway, define a chart-owned
+HTTPRoute with an MCP rule that targets `service.mcpPort`.
 Without its own `parentRefs` it attaches to the platform's Gateway,
 `global.gatewayApi.parentRefs`, and without its own `hostnames` it matches
 `<fullname>.<global.domain>`, the host the OAuth issuer defaults to.
@@ -183,7 +188,8 @@ different namespace. The values schema uses muster's CRD schema for configurable
 
 A chart can pass computed `labels` and `auth` maps. The maps merge over
 `muster.mcpServer.labels` and `muster.mcpServer.auth`, with computed fields
-taking precedence on overlapping keys. The same auth rendering rules apply.
+taking precedence on overlapping keys. An empty map for an auth field clears
+that field from the values. The same auth rendering rules apply.
 
 ```yaml
 {{- $auth := dict "providerApps" (list "example-app") "requiredAudiences" (list "example-audience") -}}
