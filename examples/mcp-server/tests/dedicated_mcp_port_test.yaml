@@ -1,0 +1,103 @@
+suite: dedicated MCP port routing
+templates:
+  - templates/httproute.yaml
+  - templates/networkpolicy.yaml
+  - templates/ciliumnetworkpolicy.yaml
+release:
+  name: r
+  namespace: ns
+tests:
+  - it: allows agentgateway to reach the HTTPRoute backend and reserves the MCP port for muster
+    set:
+      service:
+        port: 8090
+        mcpPort: 8081
+      httpRoute:
+        enabled: true
+        parentRefs:
+          - name: gateway
+      networkPolicy:
+        enabled: true
+    asserts:
+      - template: templates/httproute.yaml
+        equal:
+          path: spec.rules[0].backendRefs[0].port
+          value: 8090
+      - template: templates/networkpolicy.yaml
+        lengthEqual:
+          path: spec.ingress
+          count: 3
+      - template: templates/networkpolicy.yaml
+        equal:
+          path: spec.ingress[0]
+          value:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: muster
+            ports:
+              - port: mcp
+                protocol: TCP
+      - template: templates/networkpolicy.yaml
+        equal:
+          path: spec.ingress[1]
+          value:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: agentgateway
+            ports:
+              - port: http
+                protocol: TCP
+      - template: templates/ciliumnetworkpolicy.yaml
+        lengthEqual:
+          path: spec.ingress
+          count: 4
+      - template: templates/ciliumnetworkpolicy.yaml
+        equal:
+          path: spec.ingress[1]
+          value:
+            fromEndpoints:
+              - matchLabels:
+                  app.kubernetes.io/name: muster
+            toPorts:
+              - ports:
+                  - port: mcp
+                    protocol: TCP
+      - template: templates/ciliumnetworkpolicy.yaml
+        equal:
+          path: spec.ingress[2]
+          value:
+            fromEndpoints:
+              - matchLabels:
+                  app.kubernetes.io/name: agentgateway
+            toPorts:
+              - ports:
+                  - port: http
+                    protocol: TCP
+  - it: grants no default agentgateway access on a dedicated MCP port without an HTTPRoute
+    set:
+      service:
+        mcpPort: 8081
+      networkPolicy:
+        enabled: true
+    asserts:
+      - template: templates/httproute.yaml
+        hasDocuments:
+          count: 0
+      - template: templates/networkpolicy.yaml
+        lengthEqual:
+          path: spec.ingress
+          count: 2
+      - template: templates/networkpolicy.yaml
+        lengthEqual:
+          path: spec.ingress[0].from
+          count: 1
+      - template: templates/ciliumnetworkpolicy.yaml
+        lengthEqual:
+          path: spec.ingress
+          count: 3
+      - template: templates/ciliumnetworkpolicy.yaml
+        lengthEqual:
+          path: spec.ingress[1].fromEndpoints
+          count: 1

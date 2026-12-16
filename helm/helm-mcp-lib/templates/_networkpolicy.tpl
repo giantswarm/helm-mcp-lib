@@ -67,18 +67,31 @@ The defaults of .Values.networkPolicy. schemas/networkPolicy.schema.json
 documents the same values as its `default`s.
 */}}
 {{- define "helm-mcp-lib.networkPolicy.defaults" -}}
+{{- $mcpPortName := include "helm-mcp-lib.mcp.portName" . -}}
+{{- $httpRoute := include "helm-mcp-lib.httpRoute.values" . | fromJson -}}
 enabled: false
 ingress:
   - from:
       - podSelector:
           matchLabels:
             app.kubernetes.io/name: muster
+      {{- if eq $mcpPortName "http" }}
+      - podSelector:
+          matchLabels:
+            app.kubernetes.io/name: agentgateway
+      {{- end }}
+    ports:
+      - port: {{ $mcpPortName }}
+        protocol: TCP
+  {{- if and (eq $mcpPortName "mcp") $httpRoute.enabled }}
+  - from:
       - podSelector:
           matchLabels:
             app.kubernetes.io/name: agentgateway
     ports:
-      - port: {{ include "helm-mcp-lib.mcp.portName" . }}
+      - port: http
         protocol: TCP
+  {{- end }}
   - from:
       - namespaceSelector:
           matchLabels:
@@ -172,17 +185,30 @@ schemas/ciliumNetworkPolicy.schema.json documents the same values as its
 `default`s.
 */}}
 {{- define "helm-mcp-lib.ciliumNetworkPolicy.defaults" -}}
+{{- $mcpPortName := include "helm-mcp-lib.mcp.portName" . -}}
+{{- $httpRoute := include "helm-mcp-lib.httpRoute.values" . | fromJson -}}
 enabled: true
 ingress:
   - fromEndpoints:
       - matchLabels:
           app.kubernetes.io/name: muster
+      {{- if eq $mcpPortName "http" }}
+      - matchLabels:
+          app.kubernetes.io/name: agentgateway
+      {{- end }}
+    toPorts:
+      - ports:
+          - port: {{ $mcpPortName }}
+            protocol: TCP
+  {{- if and (eq $mcpPortName "mcp") $httpRoute.enabled }}
+  - fromEndpoints:
       - matchLabels:
           app.kubernetes.io/name: agentgateway
     toPorts:
       - ports:
-          - port: {{ include "helm-mcp-lib.mcp.portName" . }}
+          - port: http
             protocol: TCP
+  {{- end }}
   - fromEndpoints:
       - matchLabels:
           io.kubernetes.pod.namespace: kube-system

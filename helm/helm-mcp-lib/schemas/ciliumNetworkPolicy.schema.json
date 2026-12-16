@@ -11,7 +11,7 @@
         },
         "ingress": {
             "type": "array",
-            "description": "The ingress rules, each a CiliumNetworkPolicy ingress rule, written as given after the kubelet's probes (the host entity on the port named http), which the library always admits. The default admits muster and agentgateway in the release namespace on the container port named mcp when service.mcpPort is set or http otherwise, and alloy-metrics in kube-system on the port named metrics. A list replaces the default. Cilium's CRD validates the rules when the policy is applied.",
+            "description": "The ingress rules, each a CiliumNetworkPolicy ingress rule, written as given after the kubelet's probes (the host entity on the port named http), which the library always admits. In the release namespace, the default admits muster and agentgateway on http when the port is shared. With service.mcpPort set, it admits muster on mcp and agentgateway on http if httpRoute.enabled. It also admits alloy-metrics in kube-system on metrics. A list replaces the default. Cilium's CRD validates the rules when the policy is applied.",
             "default": [
                 {
                     "fromEndpoints": [

@@ -102,11 +102,12 @@ schema references at its root ([docs/schema.md](schema.md)).
 
 Each of `httpRoute.rules`, with its `matches` and `filters` as in `helm create`, sends
 requests to the Service's `http` port; the library adds the `backendRefs`.
-When `service.mcpPort` is set and a default policy is enabled, an HTTPRoute
-served by agentgateway also needs an ingress rule allowing agentgateway on
-`http`. Add it through values or the policy template's dict form.
-To expose a dedicated MCP listener through a Gateway, define a chart-owned
-HTTPRoute with an MCP rule that targets `service.mcpPort`.
+With `service.mcpPort` set, the default policies allow agentgateway to reach
+`http` while `httpRoute.enabled` is true. To expose the dedicated MCP port
+through a Gateway, define a chart-owned HTTPRoute targeting `service.mcpPort`
+and grant its gateway ingress to the named `mcp` port explicitly. Charts relying
+on the gateway's default access to `mcp` in v0.11.0-rc.1 need this ingress rule
+when upgrading.
 Without its own `parentRefs` it attaches to the platform's Gateway,
 `global.gatewayApi.parentRefs`, and without its own `hostnames` it matches
 `<fullname>.<global.domain>`, the host the OAuth issuer defaults to.
@@ -236,9 +237,10 @@ The library always adds what every pod needs:
   on that port. `remote-node` (other nodes and their host-network pods) is not
   admitted. A NetworkPolicy does not select the node.
 
-The default `ingress` admits muster and agentgateway in the release namespace on
-the container port named `mcp` when `service.mcpPort` is set, or `http` otherwise.
-It also admits alloy-metrics in `kube-system` on the port named `metrics`. A list
+The default `ingress` selects muster and agentgateway in the release namespace.
+With a shared port, both can reach `http`. With a dedicated MCP port, muster can
+reach `mcp`, and agentgateway can reach `http` while the library HTTPRoute is
+enabled. The default also admits alloy-metrics in `kube-system` on `metrics`. A list
 in the values replaces the default list. `egress` is empty by default, so each
 server can list the identity provider, Kubernetes API, OTLP collector and any
 other destinations it calls.
@@ -259,7 +261,9 @@ library's kubelet rule in Cilium.
 
 ```yaml
 {{- $ns := dict "matchLabels" (dict "kubernetes.io/metadata.name" "other") -}}
-{{- $ingress := list (dict "from" (list (dict "namespaceSelector" $ns)) "ports" (list (dict "port" "mcp" "protocol" "TCP"))) -}}
+{{- $pods := dict "matchLabels" (dict "app.kubernetes.io/name" "muster") -}}
+{{- $peer := dict "namespaceSelector" $ns "podSelector" $pods -}}
+{{- $ingress := list (dict "from" (list $peer) "ports" (list (dict "port" "mcp" "protocol" "TCP"))) -}}
 {{ include "helm-mcp-lib.networkPolicy" (dict "ctx" . "ingress" $ingress) }}
 ```
 
