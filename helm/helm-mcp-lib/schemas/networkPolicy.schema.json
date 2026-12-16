@@ -11,7 +11,7 @@
         },
         "ingress": {
             "type": "array",
-            "description": "The ingress rules, each a NetworkPolicyIngressRule, written as given. A list replaces the default, and an empty list contributes no rules. In the release namespace, the default admits muster and agentgateway on http when the port is shared. With service.mcpPort set, it admits muster on mcp and agentgateway on http if httpRoute.enabled. It also admits alloy-metrics in kube-system on metrics.",
+            "description": "The ingress rules, each a NetworkPolicyIngressRule, written as given. A list replaces the default, and an empty list contributes no rules. In the release namespace, the default admits muster and agentgateway on http when the port is shared. With service.mcpPort set, it admits muster on mcp and agentgateway on the ports selected by the enabled library HTTPRoute. It also admits alloy-metrics in kube-system on metrics.",
             "default": [
                 {
                     "from": [

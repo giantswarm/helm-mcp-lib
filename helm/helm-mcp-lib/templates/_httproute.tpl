@@ -1,7 +1,6 @@
 {{/*
-The server's Gateway API HTTPRoute while httpRoute.enabled: each of
-httpRoute.rules, its matches, filters and timeouts, sends requests to the Service's http
-port. parentRefs default to the
+The server's Gateway API HTTPRoute while httpRoute.enabled: each rule sends
+requests to its backendPort or the Service's http port. parentRefs default to the
 platform's global.gatewayApi.parentRefs, and hostnames to <fullname>.<global.domain>,
 the host the OAuth issuer defaults to. Call with the root context.
 */}}
@@ -40,25 +39,58 @@ spec:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   rules:
-    {{- range $route.rules }}
+    {{- range include "helm-mcp-lib.httpRoute.resolveRules" (dict "rules" $route.rules "service" $service) | fromJsonArray }}
     -
-      {{- with .matches }}
+      {{- with .rule.matches }}
       matches:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .filters }}
+      {{- with .rule.filters }}
       filters:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .timeouts }}
+      {{- with .rule.timeouts }}
       timeouts:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       backendRefs:
         - name: {{ include "helm-mcp-lib.fullname" $ }}
-          port: {{ int $service.port }}
+          port: {{ .port }}
     {{- end }}
 {{- end -}}
+{{- end -}}
+
+{{- define "helm-mcp-lib.httpRoute.resolveRules" -}}
+{{- $httpPort := int .service.port -}}
+{{- $mcpPort := int .service.mcpPort -}}
+{{- $rules := list -}}
+{{- range $index, $rule := .rules -}}
+  {{- $port := $httpPort -}}
+  {{- $portName := "http" -}}
+  {{- if hasKey $rule "backendPort" -}}
+    {{- $backendPort := toString $rule.backendPort -}}
+    {{- if and $mcpPort (eq $backendPort (toString $mcpPort)) -}}
+      {{- $port = $mcpPort -}}
+      {{- $portName = "mcp" -}}
+    {{- else if ne $backendPort (toString $httpPort) -}}
+      {{- fail (printf "httpRoute.rules[%d].backendPort must match service.port or service.mcpPort" $index) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $rules = append $rules (dict "rule" $rule "port" $port "portName" $portName) -}}
+{{- end -}}
+{{- toJson $rules -}}
+{{- end -}}
+
+{{- define "helm-mcp-lib.httpRoute.backendPortNames" -}}
+{{- $route := include "helm-mcp-lib.httpRoute.values" . | fromJson -}}
+{{- $portNames := list -}}
+{{- if $route.enabled -}}
+  {{- $service := include "helm-mcp-lib.service.values" . | fromJson -}}
+  {{- range include "helm-mcp-lib.httpRoute.resolveRules" (dict "rules" $route.rules "service" $service) | fromJsonArray -}}
+    {{- $portNames = append $portNames .portName -}}
+  {{- end -}}
+{{- end -}}
+{{- toJson ($portNames | uniq | sortAlpha) -}}
 {{- end -}}
 
 {{/*
