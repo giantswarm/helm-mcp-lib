@@ -151,6 +151,15 @@ func TestMCPServerDictMergesComputedFields(t *testing.T) {
 		require.NotContains(t, auth, "providerApps")
 		require.NotContains(t, auth, "tokenExchange")
 		require.Equal(t, false, auth["forwardToken"])
+
+		out = run(t, helm, append(base,
+			"--set", "muster.mcpServer.namespace=other",
+			"--set", "muster.mcpServer.auth.forwardIdentity=true",
+			"--set", "muster.mcpServer.auth.authorizationServer.issuer=https://values.example.com")...)
+		server = decodeObjects(t, out)["MCPServer"]
+		auth = objectField[map[string]any](t, server, "spec", "auth")
+		require.NotContains(t, auth, "forwardIdentity")
+		require.Equal(t, map[string]any{"issuer": "https://values.example.com"}, auth["authorizationServer"])
 	})
 }
 
@@ -204,9 +213,10 @@ func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
 	require.NoError(t, os.CopyFS(consumer, os.DirFS(chart)))
 	writeTemplate(t, consumer, "service", "")
 	for _, tc := range []struct {
-		name string
-		args []string
-		want string
+		name     string
+		args     []string
+		template string
+		want     string
 	}{
 		{name: "HTTP port", args: []string{"--set", "service.mcpPort=8080"}, want: "conflicts with service.port"},
 		{name: "metrics port", args: []string{"--set", "service.mcpPort=9464"}, want: "conflicts with observability.metrics.port"},
@@ -222,8 +232,27 @@ func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
 				"--set-json", `initContainers=[{"name":"init","image":"example.invalid/init","ports":[{"name":"mcp","containerPort":9090}]}]`},
 			want: `container "init"`,
 		},
+		{
+			name: "computed sidecar port name",
+			args: []string{"--set", "service.mcpPort=8081"},
+			template: `
+{{- $sidecar := dict "name" "computed-sidecar" "image" "example.invalid/sidecar" "ports" (list (dict "name" "mcp" "containerPort" 9090)) -}}
+{{ include "helm-mcp-lib.deployment" (dict "ctx" . "containers" (list $sidecar)) }}`,
+			want: `container "computed-sidecar"`,
+		},
+		{
+			name: "computed init container port name",
+			args: []string{"--set", "service.mcpPort=8081"},
+			template: `
+{{- $init := dict "name" "computed-init" "image" "example.invalid/init" "ports" (list (dict "name" "mcp" "containerPort" 9090)) -}}
+{{ include "helm-mcp-lib.deployment" (dict "ctx" . "initContainers" (list $init)) }}`,
+			want: `container "computed-init"`,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if tc.template != "" {
+				writeTemplate(t, consumer, "deployment", tc.template)
+			}
 			base := []string{"template", "r", consumer, "--set", "oauth.enabled=false", "--show-only", "templates/deployment.yaml"}
 			command := exec.CommandContext(t.Context(), helm, append(base, tc.args...)...)
 			out, err := command.CombinedOutput()
@@ -249,10 +278,12 @@ func TestPolicyDictAppendsComputedRules(t *testing.T) {
 {{- $egress := dict "toEndpoints" (list $peer) -}}
 {{ include "helm-mcp-lib.ciliumNetworkPolicy" (dict "ctx" . "ingress" (list $ingress) "egress" (list $egress)) }}`)
 
+	defaultPolicies := renderListenerObjects(t, helm, "--set", "service.mcpPort=8081")
 	for _, tc := range []struct {
 		name        string
 		ingressArgs []string
 	}{
+		{name: "with default ingress"},
 		{name: "with values rules", ingressArgs: []string{
 			"--set-json", `networkPolicy.ingress=[{"ports":[{"port":"http"}]}]`,
 			"--set-json", `ciliumNetworkPolicy.ingress=[{"toPorts":[{"ports":[{"port":"http"}]}]}]`,
@@ -281,7 +312,11 @@ func TestPolicyDictAppendsComputedRules(t *testing.T) {
 			baseline := sharedListenerObjects(t)
 			networkIngress := []any{}
 			ciliumIngress := objectField[[]any](t, baseline["CiliumNetworkPolicy"], "spec", "ingress")[:1]
-			if tc.name == "with values rules" {
+			switch tc.name {
+			case "with default ingress":
+				networkIngress = objectField[[]any](t, defaultPolicies["NetworkPolicy"], "spec", "ingress")
+				ciliumIngress = objectField[[]any](t, defaultPolicies["CiliumNetworkPolicy"], "spec", "ingress")
+			case "with values rules":
 				networkIngress = append(networkIngress, map[string]any{"ports": httpPorts})
 				ciliumIngress = append(ciliumIngress, map[string]any{"toPorts": []any{map[string]any{"ports": httpPorts}}})
 			}
