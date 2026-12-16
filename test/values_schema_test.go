@@ -69,6 +69,24 @@ func TestChartSchemaTakesLibraryKeysAndRefusesOthers(t *testing.T) {
 }
 
 func TestChartSchemaValidatesMCPPortAndNamespace(t *testing.T) {
+	readSchema := func(path string) map[string]any {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		var schema map[string]any
+		require.NoError(t, json.Unmarshal(raw, &schema))
+		return schema
+	}
+	bundle := readSchema(filepath.Join(chart, "values.schema.json"))
+	for fragment, property := range map[string]string{
+		"service.schema.json":         "mcpPort",
+		"musterMCPServer.schema.json": "namespace",
+	} {
+		source := readSchema(filepath.Join(library, "schemas", fragment))
+		require.Equal(t, objectField[map[string]any](t, source, "properties", property),
+			objectField[map[string]any](t, bundle, "$defs", fragment, "properties", property), property)
+	}
+
 	helm := prepareExampleChart(t)
 	base := []string{"template", "r", chart, "--set", "oauth.enabled=false"}
 	run(t, helm, append(base, "--set", "service.mcpPort=8081,muster.mcpServer.namespace=other")...)

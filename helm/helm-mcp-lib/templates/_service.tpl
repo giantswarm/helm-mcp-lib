@@ -8,12 +8,7 @@ service.extraPorts. Call with the root context.
 {{- $metrics := include "helm-mcp-lib.metrics.values" . | fromJson -}}
 {{- $mcpPort := int $service.mcpPort -}}
 {{- if $mcpPort -}}
-  {{- if eq $mcpPort (int $service.port) -}}
-    {{- fail (printf "service.mcpPort %d conflicts with service.port" $mcpPort) -}}
-  {{- end -}}
-  {{- if and $metrics.enabled (eq $mcpPort (int $metrics.port)) -}}
-    {{- fail (printf "service.mcpPort %d conflicts with observability.metrics.port" $mcpPort) -}}
-  {{- end -}}
+  {{- include "helm-mcp-lib.mcp.validatePort" (dict "port" $mcpPort "service" $service "metrics" $metrics) -}}
   {{- range $index, $port := $service.extraPorts -}}
     {{- if eq $mcpPort (int $port.port) -}}
       {{- fail (printf "service.mcpPort %d conflicts with the port at service.extraPorts[%d]" $mcpPort $index) -}}
@@ -54,6 +49,19 @@ spec:
     {{- end }}
   selector:
     {{- include "helm-mcp-lib.selectorLabels" . | nindent 4 }}
+{{- end -}}
+
+{{/*
+Validate the dedicated MCP port against the built-in HTTP and metrics ports.
+Both the Service and server container can be rendered independently.
+*/}}
+{{- define "helm-mcp-lib.mcp.validatePort" -}}
+{{- if eq .port (int .service.port) -}}
+  {{- fail (printf "service.mcpPort %d conflicts with service.port" .port) -}}
+{{- end -}}
+{{- if and .metrics.enabled (eq .port (int .metrics.port)) -}}
+  {{- fail (printf "service.mcpPort %d conflicts with observability.metrics.port" .port) -}}
+{{- end -}}
 {{- end -}}
 
 {{/*

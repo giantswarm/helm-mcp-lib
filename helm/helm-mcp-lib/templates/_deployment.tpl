@@ -58,6 +58,17 @@ the dict helm-mcp-lib.deployment takes.
 {{- $add = omit . "ctx" -}}
 {{- end -}}
 {{- $value := include "helm-mcp-lib.workload.values" $root | fromJson -}}
+{{- $initContainers := concat ($add.initContainers | default list) $value.initContainers -}}
+{{- $extraContainers := concat ($add.containers | default list) $value.extraContainers -}}
+{{- if dig "mcpPort" 0 ($root.Values.service | default dict) -}}
+  {{- range $container := concat $initContainers $extraContainers -}}
+    {{- range $container.ports -}}
+      {{- if eq .name "mcp" -}}
+        {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by container %q" $container.name) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $annotations := dict -}}
 {{- with (include "helm-mcp-lib.oauth.encryptionKey" $root | fromJson).checksum -}}
 {{- $_ := set $annotations "checksum/oauth-encryption-key" . -}}
@@ -87,13 +98,13 @@ spec:
   {{- end }}
   securityContext:
     {{- include "helm-mcp-lib.podSecurityContext" $root | nindent 4 }}
-  {{- with concat ($add.initContainers | default list) $value.initContainers }}
+  {{- with $initContainers }}
   initContainers:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   containers:
     - {{ include "helm-mcp-lib.container" . | nindent 6 | trim }}
-    {{- with concat ($add.containers | default list) $value.extraContainers }}
+    {{- with $extraContainers }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   {{- with include "helm-mcp-lib.volumes" . | fromYamlArray }}
@@ -151,6 +162,7 @@ ports:
     protocol: TCP
   {{- if $service.mcpPort }}
     {{- $mcpPort := int $service.mcpPort }}
+    {{- include "helm-mcp-lib.mcp.validatePort" (dict "port" $mcpPort "service" $service "metrics" $metrics) }}
     {{- range $index, $port := $add.ports }}
       {{- if eq $port.name "mcp" }}
         {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by ports[%d]" $index) }}

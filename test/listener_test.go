@@ -198,6 +198,42 @@ func TestDeploymentRejectsComputedMCPPortConflicts(t *testing.T) {
 	}
 }
 
+func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
+	helm := prepareExampleChart(t)
+	consumer := t.TempDir()
+	require.NoError(t, os.CopyFS(consumer, os.DirFS(chart)))
+	writeTemplate(t, consumer, "service", "")
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "HTTP port", args: []string{"--set", "service.mcpPort=8080"}, want: "conflicts with service.port"},
+		{name: "metrics port", args: []string{"--set", "service.mcpPort=9464"}, want: "conflicts with observability.metrics.port"},
+		{
+			name: "sidecar port name",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `extraContainers=[{"name":"sidecar","image":"example.invalid/sidecar","ports":[{"name":"mcp","containerPort":9090}]}]`},
+			want: `container "sidecar"`,
+		},
+		{
+			name: "init container port name",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `initContainers=[{"name":"init","image":"example.invalid/init","ports":[{"name":"mcp","containerPort":9090}]}]`},
+			want: `container "init"`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base := []string{"template", "r", consumer, "--set", "oauth.enabled=false", "--show-only", "templates/deployment.yaml"}
+			command := exec.CommandContext(t.Context(), helm, append(base, tc.args...)...)
+			out, err := command.CombinedOutput()
+			require.Error(t, err)
+			require.Contains(t, string(out), "service.mcpPort")
+			require.Contains(t, string(out), tc.want)
+		})
+	}
+}
+
 func TestPolicyDictAppendsComputedRules(t *testing.T) {
 	helm := prepareExampleChart(t)
 	consumer := t.TempDir()

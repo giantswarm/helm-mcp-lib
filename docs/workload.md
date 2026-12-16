@@ -64,7 +64,8 @@ separate port. The container declares that port as `mcp`, and the Service target
 it by name. Configure the application to listen on the same port. When adopting
 this setting, remove entries from the Deployment dict's `ports` list that use
 the name `mcp` or the same port number, even on a different protocol. Helm 3
-merges container ports by number during upgrades.
+merges container ports by number during upgrades. Reserve the name `mcp`
+across the pod, including sidecars and init containers.
 
 ## Values
 
