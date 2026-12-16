@@ -55,7 +55,8 @@ spec:
   {{- end }}
   {{- if $oauth.enabled }}
   {{- $auth := $server.auth }}
-  {{- with $add.auth }}
+  {{- $computedAuth := $add.auth | default dict }}
+  {{- with $computedAuth }}
     {{- /* An empty auth map field explicitly clears the field from values. */}}
     {{- range $key, $value := . }}
       {{- if and (kindIs "map" $value) (empty $value) }}
@@ -64,7 +65,10 @@ spec:
     {{- end }}
     {{- $auth = mergeOverwrite $auth . }}
   {{- end }}
-  {{- $requiredAudiences := $auth.requiredAudiences | default (dig "identity" "kubernetes" "audiences" list ($root.Values.global | default dict)) }}
+  {{- $requiredAudiences := $auth.requiredAudiences }}
+  {{- if and (empty $requiredAudiences) (not (hasKey $computedAuth "requiredAudiences")) }}
+    {{- $requiredAudiences = dig "identity" "kubernetes" "audiences" list ($root.Values.global | default dict) }}
+  {{- end }}
   auth:
     type: {{ $auth.type }}
     {{- if not (or $auth.authorizationServer (dig "enabled" false $auth.tokenExchange)) }}

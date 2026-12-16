@@ -189,7 +189,8 @@ different namespace. The values schema uses muster's CRD schema for configurable
 A chart can pass computed `labels` and `auth` maps. The maps merge over
 `muster.mcpServer.labels` and `muster.mcpServer.auth`, with computed fields
 taking precedence on overlapping keys. An empty map for an auth field clears
-that field from the values. The same auth rendering rules apply.
+that field from the values. An explicit empty `requiredAudiences` list in the
+dict also skips the platform audience fallback.
 
 ```yaml
 {{- $auth := dict "providerApps" (list "example-app") "requiredAudiences" (list "example-audience") -}}

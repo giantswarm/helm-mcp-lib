@@ -150,6 +150,11 @@ ports:
     containerPort: {{ int $service.port }}
     protocol: TCP
   {{- with $service.mcpPort }}
+    {{- range $index, $port := $add.ports }}
+      {{- if eq $port.name "mcp" }}
+        {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by ports[%d]" $index) }}
+      {{- end }}
+    {{- end }}
   - name: mcp
     containerPort: {{ int . }}
     protocol: TCP

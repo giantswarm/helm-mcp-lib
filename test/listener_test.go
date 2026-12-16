@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -38,13 +39,20 @@ func TestDedicatedMCPListener(t *testing.T) {
 			map[string]any{"name": "metrics", "port": 9464, "targetPort": "metrics", "protocol": "TCP"},
 		}, objectField[[]any](t, objects["Service"], "spec", "ports"))
 	})
-	t.Run("registration URL", func(t *testing.T) {
+	t.Run("registration with both overrides", func(t *testing.T) {
 		require.Equal(t, "http://r-mcp-server.release-ns.svc.cluster.local:8081/tools",
 			objectField[string](t, objects["MCPServer"], "spec", "url"))
-	})
-	t.Run("registration namespace", func(t *testing.T) {
 		require.Equal(t, "other", objectField[string](t, objects["MCPServer"], "metadata", "namespace"))
-		require.Equal(t, "release-ns", objectField[string](t, renderListenerObjects(t, helm)["MCPServer"], "metadata", "namespace"))
+	})
+	t.Run("registration with dedicated port alone", func(t *testing.T) {
+		server := renderListenerObjects(t, helm, "--set", "service.mcpPort=8081")["MCPServer"]
+		require.Equal(t, "release-ns", objectField[string](t, server, "metadata", "namespace"))
+		require.Equal(t, "http://r-mcp-server.release-ns.svc.cluster.local:8081/mcp", objectField[string](t, server, "spec", "url"))
+	})
+	t.Run("registration with namespace alone", func(t *testing.T) {
+		server := renderListenerObjects(t, helm, "--set", "muster.mcpServer.namespace=other")["MCPServer"]
+		require.Equal(t, "other", objectField[string](t, server, "metadata", "namespace"))
+		require.Equal(t, "http://r-mcp-server.release-ns.svc.cluster.local:8080/mcp", objectField[string](t, server, "spec", "url"))
 	})
 	t.Run("caller ingress", func(t *testing.T) {
 		baseline := sharedListenerObjects(t)
@@ -112,6 +120,33 @@ func TestMCPServerDictMergesComputedFields(t *testing.T) {
 		require.NotContains(t, auth, "authorizationServer")
 		require.Equal(t, true, auth["forwardToken"])
 	})
+	t.Run("empty computed audiences override values and platform defaults", func(t *testing.T) {
+		writeTemplate(t, consumer, "mcpserver", `
+{{- $auth := dict "requiredAudiences" (list) "forwardToken" false -}}
+{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}`)
+		out := run(t, helm, append(base, "--set", "muster.mcpServer.namespace=other",
+			"--set-json", `muster.mcpServer.auth.requiredAudiences=["values-audience"]`)...)
+		server := decodeObjects(t, out)["MCPServer"]
+		auth := objectField[map[string]any](t, server, "spec", "auth")
+		require.NotContains(t, auth, "requiredAudiences")
+		require.Equal(t, false, auth["forwardToken"])
+	})
+}
+
+func TestDeploymentRejectsComputedMCPPortNameConflict(t *testing.T) {
+	helm := prepareExampleChart(t)
+	consumer := t.TempDir()
+	require.NoError(t, os.CopyFS(consumer, os.DirFS(chart)))
+	writeTemplate(t, consumer, "deployment", `
+{{- $ports := list (dict "name" "mcp" "containerPort" 8081 "protocol" "TCP") -}}
+{{ include "helm-mcp-lib.deployment" (dict "ctx" . "ports" $ports) }}`)
+	base := []string{"template", "r", consumer, "--set", "oauth.enabled=false", "--show-only", "templates/deployment.yaml"}
+	run(t, helm, base...)
+
+	command := exec.CommandContext(t.Context(), helm, append(base, "--set", "service.mcpPort=8081")...)
+	out, err := command.CombinedOutput()
+	require.Error(t, err)
+	require.Contains(t, string(out), "service.mcpPort reserves the container port name mcp")
 }
 
 func TestPolicyDictAppendsComputedRules(t *testing.T) {
