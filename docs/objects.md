@@ -199,11 +199,13 @@ dict also skips the platform audience fallback.
 
 When OAuth is enabled and `muster.mcpServer.namespace` places the object outside
 muster's own namespace, muster requires token and identity forwarding to be off
-and required audiences to be empty. The platform's audience defaults can be
-cleared in the dict. See [muster's namespace validation](https://github.com/giantswarm/muster/blob/v5.78.0/internal/api/mcpserver_namespace.go#L203).
+and required audiences to be empty. Token exchange, `family` and the `sigv4`
+auth type are also restricted to muster's namespace. An OAuth registration can
+clear the platform audience defaults and any configured token exchange in the
+dict. See [muster's namespace validation](https://github.com/giantswarm/muster/blob/v5.78.0/internal/api/mcpserver_namespace.go#L203).
 
 ```yaml
-{{- $auth := dict "forwardToken" false "forwardIdentity" false "requiredAudiences" (list) -}}
+{{- $auth := dict "forwardToken" false "forwardIdentity" false "requiredAudiences" (list) "tokenExchange" (dict) -}}
 {{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}
 ```
 

@@ -62,7 +62,8 @@ The container's `http` port is `service.port`, which the Service targets by name
 as in `helm create`. Set `service.mcpPort` when the server listens for MCP on a
 separate port. The container declares that port as `mcp`, and the Service targets
 it by name. Configure the application to listen on the same port. When adopting
-this setting, remove any port named `mcp` from the Deployment dict's `ports` list.
+this setting, remove entries from the Deployment dict's `ports` list that use
+the name `mcp` or the same TCP port number.
 
 ## Values
 
