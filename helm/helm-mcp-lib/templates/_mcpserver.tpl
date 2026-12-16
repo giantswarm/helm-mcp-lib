@@ -56,22 +56,14 @@ spec:
   {{- if $oauth.enabled }}
   {{- $auth := $server.auth }}
   {{- $computedAuth := $add.auth | default dict }}
-  {{- with $computedAuth }}
-    {{- /* An empty auth map field explicitly clears the field from values. */}}
-    {{- range $key, $value := . }}
-      {{- if and (kindIs "map" $value) (empty $value) }}
-        {{- $_ := unset $auth $key }}
-      {{- end }}
-    {{- end }}
-    {{- $auth = mergeOverwrite $auth . }}
-  {{- end }}
+  {{- include "helm-mcp-lib.musterMCPServer.overlayAuth" (dict "auth" $auth "computed" $computedAuth) }}
   {{- $requiredAudiences := $auth.requiredAudiences }}
   {{- if and (empty $requiredAudiences) (not (hasKey $computedAuth "requiredAudiences")) }}
     {{- $requiredAudiences = dig "identity" "kubernetes" "audiences" list ($root.Values.global | default dict) }}
   {{- end }}
   auth:
     type: {{ $auth.type }}
-    {{- if not (or $auth.authorizationServer (dig "enabled" false $auth.tokenExchange)) }}
+    {{- if not (or $auth.authorizationServer (dig "enabled" false ($auth.tokenExchange | default dict))) }}
     forwardToken: {{ $auth.forwardToken }}
     {{- end }}
     {{- if $auth.forwardIdentity }}
@@ -92,6 +84,28 @@ spec:
     {{- end }}
     {{- end }}
   {{- end }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Merge computed auth into the render's local values map. An explicit empty
+map removes that field, including optional fields nested inside auth.
+*/}}
+{{- define "helm-mcp-lib.musterMCPServer.overlayAuth" -}}
+{{- $auth := .auth -}}
+{{- range $key, $value := .computed -}}
+  {{- if not (kindIs "map" $value) -}}
+    {{- $_ := set $auth $key $value -}}
+  {{- else if empty $value -}}
+    {{- $_ := unset $auth $key -}}
+  {{- else -}}
+    {{- $child := get $auth $key -}}
+    {{- if not (kindIs "map" $child) -}}
+      {{- $child = dict -}}
+      {{- $_ := set $auth $key $child -}}
+    {{- end -}}
+    {{- include "helm-mcp-lib.musterMCPServer.overlayAuth" (dict "auth" $child "computed" $value) -}}
+  {{- end -}}
 {{- end -}}
 {{- end -}}
 

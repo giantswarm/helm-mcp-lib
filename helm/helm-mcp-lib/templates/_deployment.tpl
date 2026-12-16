@@ -60,11 +60,15 @@ the dict helm-mcp-lib.deployment takes.
 {{- $value := include "helm-mcp-lib.workload.values" $root | fromJson -}}
 {{- $initContainers := concat ($add.initContainers | default list) $value.initContainers -}}
 {{- $extraContainers := concat ($add.containers | default list) $value.extraContainers -}}
-{{- if dig "mcpPort" 0 ($root.Values.service | default dict) -}}
+{{- $mcpPort := int (dig "mcpPort" 0 ($root.Values.service | default dict)) -}}
+{{- if $mcpPort -}}
   {{- range $container := concat $initContainers $extraContainers -}}
     {{- range $container.ports -}}
       {{- if eq .name "mcp" -}}
         {{- fail (printf "service.mcpPort reserves the container port name mcp, also used by container %q" $container.name) -}}
+      {{- end -}}
+      {{- if and (eq $mcpPort (int .containerPort)) (eq (.protocol | default "TCP") "TCP") -}}
+        {{- fail (printf "service.mcpPort %d conflicts with the TCP port in container %q" $mcpPort $container.name) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}

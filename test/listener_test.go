@@ -137,6 +137,16 @@ func TestMCPServerDictMergesComputedFields(t *testing.T) {
 		require.NotContains(t, auth, "authorizationServer")
 		require.Equal(t, true, auth["forwardToken"])
 	})
+	t.Run("empty nested credential reference clears while retaining sibling fields", func(t *testing.T) {
+		writeTemplate(t, consumer, "mcpserver", `
+{{- $auth := dict "authorizationServer" (dict "clientCredentialsSecretRef" (dict) "scopes" "read") -}}
+{{ include "helm-mcp-lib.musterMCPServer" (dict "ctx" . "auth" $auth) }}`)
+		out := run(t, helm, append(base, "--set-json",
+			`muster.mcpServer.auth.authorizationServer={"issuer":"https://values.example.com","clientCredentialsSecretRef":{"name":"existing-client"},"scopes":"write"}`)...)
+		server := decodeObjects(t, out)["MCPServer"]
+		require.Equal(t, map[string]any{"issuer": "https://values.example.com", "scopes": "read"},
+			objectField[map[string]any](t, server, "spec", "auth", "authorizationServer"))
+	})
 	t.Run("computed auth clears forwarding settings for another namespace", func(t *testing.T) {
 		writeTemplate(t, consumer, "mcpserver", `
 {{- $auth := dict "forwardToken" false "forwardIdentity" false "requiredAudiences" (list) "providerApps" (list) "tokenExchange" (dict) -}}
@@ -233,6 +243,23 @@ func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
 			want: `container "init"`,
 		},
 		{
+			name: "sidecar TCP port number",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `extraContainers=[{"name":"sidecar","image":"example.invalid/sidecar","ports":[{"name":"other","containerPort":8081,"protocol":"TCP"}]}]`},
+			want: `8081 conflicts with the TCP port in container "sidecar"`,
+		},
+		{
+			name: "init container defaults to TCP",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `initContainers=[{"name":"init","image":"example.invalid/init","ports":[{"name":"other","containerPort":8081}]}]`},
+			want: `8081 conflicts with the TCP port in container "init"`,
+		},
+		{
+			name: "sidecar UDP on the same number",
+			args: []string{"--set", "service.mcpPort=8081",
+				"--set-json", `extraContainers=[{"name":"sidecar","image":"example.invalid/sidecar","ports":[{"name":"other","containerPort":8081,"protocol":"UDP"}]}]`},
+		},
+		{
 			name: "computed sidecar port name",
 			args: []string{"--set", "service.mcpPort=8081"},
 			template: `
@@ -254,7 +281,16 @@ func TestDeploymentReservesDedicatedMCPPort(t *testing.T) {
 				writeTemplate(t, consumer, "deployment", tc.template)
 			}
 			base := []string{"template", "r", consumer, "--set", "oauth.enabled=false", "--show-only", "templates/deployment.yaml"}
-			command := exec.CommandContext(t.Context(), helm, append(base, tc.args...)...)
+			args := append(base, tc.args...)
+			if tc.want == "" {
+				deployment := decodeObjects(t, run(t, helm, args...))["Deployment"]
+				containers := objectField[[]any](t, deployment, "spec", "template", "spec", "containers")
+				require.Len(t, containers, 2)
+				require.Contains(t, objectField[[]any](t, containers[1], "ports"),
+					map[string]any{"name": "other", "containerPort": 8081, "protocol": "UDP"})
+				return
+			}
+			command := exec.CommandContext(t.Context(), helm, args...)
 			out, err := command.CombinedOutput()
 			require.Error(t, err)
 			require.Contains(t, string(out), "service.mcpPort")
