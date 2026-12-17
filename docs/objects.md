@@ -244,6 +244,17 @@ and [provider App validation](https://github.com/giantswarm/muster/blob/v5.78.0/
 The keys are part of helm-mcp-lib's `schemas/values.schema.json`, which a chart's
 schema references at its root ([docs/schema.md](schema.md)).
 
+A chart registering remote servers passes a `registration` dict per server.
+Supply `name`, `namespace`, `type`, `url`, `autoStart`, and the resolved
+`labels`. Optional `annotations` and `displayName` configure metadata. The
+other optional keys use the same names as `muster.mcpServer`. Pass the
+resolved `auth` map when the registration configures authentication.
+
+```yaml
+{{- $server := dict "name" "remote-mcp" "namespace" .Release.Namespace "type" "streamable-http" "url" "https://mcp.example.com/mcp" "autoStart" true "labels" (dict "muster.giantswarm.io/type" "remote-mcp") -}}
+{{ include "helm-mcp-lib.musterMCPServer" (dict "registration" $server) }}
+```
+
 ## NetworkPolicy and CiliumNetworkPolicy
 
 Two blocks, one per API, as in other Giant Swarm charts: `networkPolicy` renders a
