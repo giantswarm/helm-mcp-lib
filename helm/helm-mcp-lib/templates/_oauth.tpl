@@ -354,7 +354,7 @@ resolves it once, so the Secret and the pod's checksum agree.
 {{- $ref := include "helm-mcp-lib.oauth.encryptionKeyRef" . | fromJson -}}
 {{- if and (include "helm-mcp-lib.oauth.values" . | fromJson).enabled $ref.generated -}}
 {{- $out = dict "name" $ref.name "key" $ref.key "data" "" "checksum" "" -}}
-{{- /* A namespaced list is available before the default ServiceAccount exists. */ -}}
+{{- /* A successful empty list still identifies a cluster-connected render. */ -}}
 {{- if lookup "v1" "ServiceAccount" .Release.Namespace "" -}}
 {{- with lookup "v1" "Secret" .Release.Namespace $ref.name -}}
 {{- $owner := dig "metadata" "annotations" "meta.helm.sh/release-name" "" . -}}

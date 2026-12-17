@@ -53,9 +53,11 @@ random bytes in the Secret `<fullname>-oauth-encryption-key`, entry
   never carries a key that would replace the live one. Where manifests are rendered
   offline and applied, set `encryptionKey.secretKeyRef` to a Secret managed outside
   the chart.
-- The Helm identity needs permission to list ServiceAccounts and read the
-  generated Secret in the release namespace. Use an explicit
-  `encryptionKey.secretKeyRef` when the Helm identity lacks those permissions.
+- In the release namespace, the Helm identity needs `list` on
+  `serviceaccounts` to detect a cluster-connected render and `get` on the
+  generated Secret to reuse the key. These are the key generator's lookup
+  permissions. Set `oauth.encryptionKey.secretKeyRef.name` to use a
+  pre-provisioned Secret and skip both lookups.
 
 ## Valkey storage
 
