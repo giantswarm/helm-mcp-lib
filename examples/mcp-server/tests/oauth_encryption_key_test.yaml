@@ -9,11 +9,11 @@ values:
   - values/platform.yaml
 kubernetesProvider:
   scheme:
-    "v1/Namespace":
+    "v1/ServiceAccount":
       gvr:
         version: v1
-        resource: namespaces
-      namespaced: false
+        resource: serviceaccounts
+      namespaced: true
     "v1/Secret":
       gvr:
         version: v1
@@ -23,10 +23,12 @@ tests:
   - it: generates a 32-byte key in a Secret kept on uninstall
     kubernetesProvider:
       objects:
-        - apiVersion: v1
-          kind: Namespace
+        - &serviceAccount
+          apiVersion: v1
+          kind: ServiceAccount
           metadata:
-            name: kube-system
+            name: default
+            namespace: mcp
     template: templates/oauth-encryption-key.yaml
     asserts:
       - hasDocuments:
@@ -50,10 +52,7 @@ tests:
   - it: keeps the live key of this release's Secret and rolls the pods on its checksum
     kubernetesProvider:
       objects:
-        - apiVersion: v1
-          kind: Namespace
-          metadata:
-            name: kube-system
+        - *serviceAccount
         - apiVersion: v1
           kind: Secret
           metadata:
@@ -78,10 +77,7 @@ tests:
   - it: refuses a Secret of that name another owner holds
     kubernetesProvider:
       objects:
-        - apiVersion: v1
-          kind: Namespace
-          metadata:
-            name: kube-system
+        - *serviceAccount
         - apiVersion: v1
           kind: Secret
           metadata:
@@ -95,10 +91,7 @@ tests:
   - it: refuses this release's Secret without the entry
     kubernetesProvider:
       objects:
-        - apiVersion: v1
-          kind: Namespace
-          metadata:
-            name: kube-system
+        - *serviceAccount
         - apiVersion: v1
           kind: Secret
           metadata:
@@ -127,10 +120,7 @@ tests:
       oauth.encryptionKey.secretKeyRef.name: own-key
     kubernetesProvider:
       objects:
-        - apiVersion: v1
-          kind: Namespace
-          metadata:
-            name: kube-system
+        - *serviceAccount
     asserts:
       - template: templates/oauth-encryption-key.yaml
         hasDocuments:
@@ -144,10 +134,7 @@ tests:
       oauth.enabled: false
     kubernetesProvider:
       objects:
-        - apiVersion: v1
-          kind: Namespace
-          metadata:
-            name: kube-system
+        - *serviceAccount
     template: templates/oauth-encryption-key.yaml
     asserts:
       - hasDocuments:
