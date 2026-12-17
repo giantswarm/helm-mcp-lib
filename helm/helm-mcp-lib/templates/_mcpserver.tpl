@@ -7,8 +7,13 @@ authorizationServer or tokenExchange replaces it, and requiredAudiences
 defaulting to the platform's global.identity.kubernetes.audiences.
 Call with the root context or a dict holding ctx and optional labels and auth
 maps that override the corresponding values.
+For a remote registration, pass registration with the resolved connection and
+metadata. Authentication for that registration is independent of oauth.enabled.
 */}}
 {{- define "helm-mcp-lib.musterMCPServer" -}}
+{{- if hasKey . "registration" -}}
+{{- include "helm-mcp-lib.musterMCPServer.render" .registration -}}
+{{- else -}}
 {{- $root := . -}}
 {{- $add := dict -}}
 {{- if hasKey . "ctx" -}}
@@ -22,29 +27,58 @@ maps that override the corresponding values.
 {{- $name := $server.name | default (include "helm-mcp-lib.name" $root) -}}
 {{- $labels := mergeOverwrite (include "helm-mcp-lib.labels" $root | fromYaml) (dict "muster.giantswarm.io/type" $name) $server.labels ($add.labels | default dict) -}}
 {{- $mcp := include "helm-mcp-lib.mcp.values" $root | fromJson -}}
+{{- $_ := set $server "name" $name -}}
+{{- $_ = set $server "namespace" ($server.namespace | default $root.Release.Namespace) -}}
+{{- $_ = set $server "labels" $labels -}}
+{{- $_ = set $server "type" "streamable-http" -}}
+{{- $_ = set $server "url" (printf "http://%s.%s.svc.cluster.local:%d%s" (include "helm-mcp-lib.fullname" $root) $root.Release.Namespace ($service.mcpPort | default $service.port | int) $mcp.path) -}}
+{{- $_ = set $server "timeout" ($server.timeout | int) -}}
+{{- if $oauth.enabled -}}
+  {{- $auth := $server.auth -}}
+  {{- $computedAuth := $add.auth | default dict -}}
+  {{- include "helm-mcp-lib.musterMCPServer.overlayAuth" (dict "auth" $auth "computed" $computedAuth) -}}
+  {{- if and (empty $auth.requiredAudiences) (not (hasKey $computedAuth "requiredAudiences")) -}}
+    {{- $_ = set $auth "requiredAudiences" (dig "identity" "kubernetes" "audiences" list ($root.Values.global | default dict)) -}}
+  {{- end -}}
+  {{- if or $auth.authorizationServer (dig "enabled" false ($auth.tokenExchange | default dict)) -}}
+    {{- $_ = unset $auth "forwardToken" -}}
+  {{- end -}}
+{{- else -}}
+  {{- $_ = unset $server "auth" -}}
+{{- end -}}
+{{- include "helm-mcp-lib.musterMCPServer.render" $server -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "helm-mcp-lib.musterMCPServer.render" -}}
+{{- $annotations := .annotations | default dict -}}
+{{- with .displayName -}}
+  {{- $annotations = mergeOverwrite (dict) $annotations (dict "ui.giantswarm.io/display-name" .) -}}
+{{- end -}}
 apiVersion: muster.giantswarm.io/v1alpha1
 kind: MCPServer
 metadata:
-  name: {{ $name }}
-  namespace: {{ if $server.namespace }}{{ $server.namespace | quote }}{{ else }}{{ $root.Release.Namespace }}{{ end }}
+  name: {{ .name | quote }}
+  namespace: {{ .namespace | quote }}
   labels:
-    {{- toYaml $labels | nindent 4 }}
-  {{- with $server.displayName }}
+    {{- toYaml .labels | nindent 4 }}
+  {{- with $annotations }}
   annotations:
-    ui.giantswarm.io/display-name: {{ . | quote }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  type: streamable-http
-  url: http://{{ include "helm-mcp-lib.fullname" $root }}.{{ $root.Release.Namespace }}.svc.cluster.local:{{ $service.mcpPort | default $service.port | int }}{{ $mcp.path }}
-  autoStart: {{ $server.autoStart }}
-  {{- if $server.suspended }}
+  type: {{ .type | quote }}
+  url: {{ .url | quote }}
+  autoStart: {{ .autoStart }}
+  {{- if .suspended }}
   suspended: true
   {{- end }}
-  {{- with $server.timeout }}
-  timeout: {{ int . }}
+  {{- with .timeout }}
+  timeout: {{ . }}
   {{- end }}
   {{- range $key := list "description" "toolPrefix" "approval" "family" "headers" "headersFrom" "requestMeta" "progress" }}
-  {{- with index $server $key }}
+  {{- with index $ $key }}
   {{- if kindIs "string" . }}
   {{ $key }}: {{ . | quote }}
   {{- else }}
@@ -53,27 +87,17 @@ spec:
   {{- end }}
   {{- end }}
   {{- end }}
-  {{- if $oauth.enabled }}
-  {{- $auth := $server.auth }}
-  {{- $computedAuth := $add.auth | default dict }}
-  {{- include "helm-mcp-lib.musterMCPServer.overlayAuth" (dict "auth" $auth "computed" $computedAuth) }}
-  {{- $requiredAudiences := $auth.requiredAudiences }}
-  {{- if and (empty $requiredAudiences) (not (hasKey $computedAuth "requiredAudiences")) }}
-    {{- $requiredAudiences = dig "identity" "kubernetes" "audiences" list ($root.Values.global | default dict) }}
-  {{- end }}
+  {{- with .auth }}
   auth:
-    type: {{ $auth.type }}
-    {{- if not (or $auth.authorizationServer (dig "enabled" false ($auth.tokenExchange | default dict))) }}
-    forwardToken: {{ $auth.forwardToken }}
+    type: {{ .type | quote }}
+    {{- if hasKey . "forwardToken" }}
+    forwardToken: {{ .forwardToken }}
     {{- end }}
-    {{- if $auth.forwardIdentity }}
+    {{- if .forwardIdentity }}
     forwardIdentity: true
     {{- end }}
-    {{- with $requiredAudiences }}
-    requiredAudiences:
-      {{- toYaml . | nindent 6 }}
-    {{- end }}
-    {{- range $key := list "providerApps" "authorizationServer" "grantScope" "principalAudience" "tokenExchange" "sigv4" }}
+    {{- $auth := . }}
+    {{- range $key := list "requiredAudiences" "providerApps" "authorizationServer" "grantScope" "principalAudience" "tokenExchange" "sigv4" }}
     {{- with index $auth $key }}
     {{- if kindIs "string" . }}
     {{ $key }}: {{ . | quote }}
@@ -84,7 +108,6 @@ spec:
     {{- end }}
     {{- end }}
   {{- end }}
-{{- end -}}
 {{- end -}}
 
 {{/*
