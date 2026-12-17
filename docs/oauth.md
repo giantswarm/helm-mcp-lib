@@ -45,8 +45,8 @@ random bytes in the Secret `<fullname>-oauth-encryption-key`, entry
   the entry, fails the render.
 - The Secret is kept on uninstall (`helm.sh/resource-policy: keep`): a new key
   drops every stored token and `requestState` the old one sealed.
-- The pod carries `checksum/oauth-encryption-key`, so every replica restarts on a
-  new key together.
+- The pod template carries `checksum/oauth-encryption-key`. A changed checksum
+  triggers a rollout according to the workload's update strategy.
 - The key is resolved only when the render reaches the cluster: Helm install and
   upgrade, Flux helm-controller, `--dry-run=server`. An offline render
   (`helm template`, `--dry-run=client`) contains no Secret and no checksum, so it
