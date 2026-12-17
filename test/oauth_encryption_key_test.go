@@ -16,7 +16,7 @@ import (
 
 func TestOAuthEncryptionKeyWithNamespacedLookups(t *testing.T) {
 	helm := prepareExampleChart(t)
-	const secretName = "r-mcp-server-oauth-encryption-key"
+	const generatedResourceName = "r-mcp-server-oauth-encryption-key"
 	const secretEntry = "encryption-key"
 	const checksumAnnotation = "checksum/oauth-encryption-key"
 	keyFileContents := base64.StdEncoding.EncodeToString(make([]byte, 32))
@@ -57,7 +57,7 @@ func TestOAuthEncryptionKeyWithNamespacedLookups(t *testing.T) {
 			"/apis/apps/v1/namespaces/fixtures/deployments/r-mcp-server":
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = fmt.Fprint(w, `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`)
-		case "/api/v1/namespaces/fixtures/secrets/" + secretName:
+		case "/api/v1/namespaces/fixtures/secrets/" + generatedResourceName:
 			if !keySecretExists.Load() {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = fmt.Fprint(w, `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`)
@@ -66,7 +66,7 @@ func TestOAuthEncryptionKeyWithNamespacedLookups(t *testing.T) {
 			_, _ = fmt.Fprintf(w, `{"kind":"Secret","apiVersion":"v1","metadata":{
 				"name":%q,"namespace":"fixtures","labels":{"app.kubernetes.io/managed-by":"Helm"},
 				"annotations":{"meta.helm.sh/release-name":"r","meta.helm.sh/release-namespace":"fixtures"}
-			},"data":{"encryption-key":%q}}`, secretName, existingSecretData)
+			},"data":{"encryption-key":%q}}`, generatedResourceName, existingSecretData)
 		default:
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = fmt.Fprint(w, `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403}`)
@@ -88,9 +88,10 @@ users:
 - name: installer
   user: {}
 `, cluster.URL), 0o600))
-	args := []string{"template", "r", chart, "--namespace", "fixtures", "--kubeconfig", kubeconfig, "--kube-context", "fixtures",
+	const helmTemplateCommand = "template"
+	args := []string{helmTemplateCommand, "r", chart, "--namespace=fixtures", "--kubeconfig", kubeconfig, "--kube-context=fixtures",
 		"-f", filepath.Join(chart, "tests", "values", "resource-server.yaml"),
-		"--set", "ciliumNetworkPolicy.enabled=false", "--disable-openapi-validation"}
+		"--set=ciliumNetworkPolicy.enabled=false", "--disable-openapi-validation"}
 	render := func(flags ...string) map[string]map[string]any {
 		t.Helper()
 		return decodeObjects(t, run(t, helm, append(args, flags...)...))
@@ -108,7 +109,7 @@ users:
 	require.NotContains(t, annotations, checksumAnnotation)
 
 	install := render("--dry-run=server")
-	require.Equal(t, secretName, objectField[string](t, install["Secret"], "metadata", "name"))
+	require.Equal(t, generatedResourceName, objectField[string](t, install["Secret"], "metadata", "name"))
 	generatedSecretData := objectField[string](t, install["Secret"], "data", secretEntry)
 	mountedKeyFile, err := base64.StdEncoding.DecodeString(generatedSecretData)
 	require.NoError(t, err)
