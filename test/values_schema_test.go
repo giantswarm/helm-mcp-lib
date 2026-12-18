@@ -11,9 +11,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const githubOAuthSchema = "githubOAuth.schema.json"
+
+func rootSchemaFragments(t *testing.T) []string {
+	t.Helper()
+	fragments, err := filepath.Glob(filepath.Join(library, "schemas", "*.schema.json"))
+	require.NoError(t, err)
+	var names []string
+	for _, fragment := range fragments {
+		switch name := filepath.Base(fragment); name {
+		case "values.schema.json", githubOAuthSchema:
+			// Consumers reference the GitHub OAuth schema explicitly at github.oauth.
+		default:
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // TestValuesSchemaReferencesEveryFragment keeps schemas/values.schema.json,
-// the schema a chart references at its root, in step with the fragments: each
-// fragment is referenced once, and nothing else is.
+// the schema a chart references at its root, in step with its fragments.
 func TestValuesSchemaReferencesEveryFragment(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(library, "schemas", "values.schema.json"))
 	require.NoError(t, err)
@@ -39,17 +56,33 @@ func TestValuesSchemaReferencesEveryFragment(t *testing.T) {
 	}
 	collect(schema)
 
-	fragments, err := filepath.Glob(filepath.Join(library, "schemas", "*.schema.json"))
-	require.NoError(t, err)
-	var names []string
-	for _, fragment := range fragments {
-		if name := filepath.Base(fragment); name != "values.schema.json" {
-			names = append(names, name)
-		}
-	}
+	names := rootSchemaFragments(t)
 	slices.Sort(refs)
 	slices.Sort(names)
 	require.Equal(t, names, refs)
+}
+
+func TestChartCanOptInToGitHubOAuthSchema(t *testing.T) {
+	helm := os.Getenv("HELM")
+	if helm == "" {
+		helm = "helm"
+	}
+
+	chartDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(chartDir, "Chart.yaml"),
+		[]byte("apiVersion: v2\nname: github-oauth\nversion: 0.1.0\n"), 0o600))
+	fragment, err := os.ReadFile(filepath.Join(library, "schemas", githubOAuthSchema))
+	require.NoError(t, err)
+	schema := `{"type":"object","properties":{"github":{"type":"object","properties":{"oauth":` +
+		string(fragment) + `}}}}`
+	require.NoError(t, os.WriteFile(filepath.Join(chartDir, "values.schema.json"), []byte(schema), 0o600))
+
+	run(t, helm, "template", "r", chartDir, "--set",
+		"github.oauth.client.id=fixture,github.oauth.tokenExchange.tokenEndpoint=https://muster.example.com/oauth/token")
+	command := exec.CommandContext(t.Context(), helm, "template", "r", chartDir, "--set", "github.oauth.client.id=123")
+	out, err := command.CombinedOutput()
+	require.Error(t, err)
+	require.Contains(t, string(out), "/github/oauth/client/id")
 }
 
 // TestChartSchemaTakesLibraryKeysAndRefusesOthers renders the example chart,
