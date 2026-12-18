@@ -26,7 +26,7 @@ server read them. mcp-oauth warns about secret files that others can read.
 | `trusted-issuer-<i>-ca.crt` | `resourceServer.trustedIssuers[i].certificateAuthority` | `caFile` of the issuer in `OAUTH_TRUSTED_ISSUERS` |
 | `idp-authorization-server-<i>-ca.crt` | `authorizationServer.idPAuthorizationServers[i].certificateAuthority` | `caFile` of the server in `OAUTH_IDP_AUTHORIZATION_SERVERS` |
 | `initial-access-token` | `authorizationServer.dynamicClientRegistration.initialAccessToken.secretKeyRef` | `OAUTH_INITIAL_ACCESS_TOKEN_FILE` |
-| `valkey-password` | `authorizationServer.storage.valkey.password.secretKeyRef` | `OAUTH_VALKEY_PASSWORD_FILE` |
+| `valkey-password` | `storage.valkey.password.secretKeyRef` | `OAUTH_VALKEY_PASSWORD_FILE` |
 | `encryption-key` | `encryptionKey.secretKeyRef` | `OAUTH_ENCRYPTION_KEY_FILE` |
 
 ## Encryption key
@@ -61,10 +61,21 @@ random bytes in the Secret `<fullname>-oauth-encryption-key`, entry
 
 ## Valkey storage
 
-With `oauth.authorizationServer.storage.type: valkey`, set the connection's
-ACL username in `oauth.authorizationServer.storage.valkey.username` and its
-password in `oauth.authorizationServer.storage.valkey.password.secretKeyRef`.
-Set `oauth.authorizationServer.storage.valkey.keyPrefix` to the literal prefix
+`oauth.storage` is where the server keeps its OAuth state: the tokens and
+sessions it issues when its authorization server runs, and the third-party
+grants it holds for people, such as a GitHub App's, with or without its own
+authorization server. `memory` is per pod: one replica only, and every
+restart drops the grants, so people authorize again. A resource server that
+holds grants uses Valkey too.
+
+`oauth.authorizationServer.storage`, its earlier place, is deprecated: it
+is still read while `oauth.storage` is not set, and setting both fails the
+render.
+
+With `oauth.storage.type: valkey`, set the connection's
+ACL username in `oauth.storage.valkey.username` and its
+password in `oauth.storage.valkey.password.secretKeyRef`.
+Set `oauth.storage.valkey.keyPrefix` to the literal prefix
 for mcp-oauth's stored keys, including tokens, clients and any third-party
 grants stored through the same backend. Empty settings omit the corresponding
 environment variables. Without overrides, mcp-oauth uses Valkey's `default`

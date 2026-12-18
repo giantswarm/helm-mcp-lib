@@ -13,7 +13,7 @@ off:
 ```
 
 More than one replica needs mcp-oauth's state in shared storage
-(`oauth.authorizationServer.storage`, [docs/oauth.md](oauth.md)).
+(`oauth.storage`, [docs/oauth.md](oauth.md)).
 
 ## HorizontalPodAutoscaler
 

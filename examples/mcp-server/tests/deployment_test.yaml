@@ -280,6 +280,8 @@ tests:
               value: "true"
             - name: OAUTH_ENABLE_AUTHORIZATION_SERVER
               value: "false"
+            - name: OAUTH_STORAGE_BACKEND
+              value: memory
             - name: OAUTH_ENCRYPTION_KEY_FILE
               value: /etc/mcp-oauth/encryption-key
             - name: OTEL_METRICS_EXPORTER
@@ -388,10 +390,10 @@ tests:
     values:
       - values/full.yaml
     set:
-      oauth.authorizationServer.storage.valkey.address: ""
+      oauth.storage.valkey.address: ""
     asserts:
       - failedTemplate:
-          errorMessage: oauth.authorizationServer.storage.valkey.address is required with storage type valkey
+          errorMessage: oauth.storage.valkey.address is required with storage type valkey
 
   - it: a resource server mounts its encryption key for URL mode elicitation
     values:
@@ -499,7 +501,7 @@ tests:
       - values/platform.yaml
     set:
       oauth.encryptionKey.secretKeyRef.name: storage-key
-      oauth.authorizationServer.storage:
+      oauth.storage:
         type: valkey
         valkey:
           address: valkey:6379
@@ -535,6 +537,53 @@ tests:
               items:
                 - key: encryption-key
                   path: encryption-key
+
+  - it: a resource server keeps the grants it holds in Valkey storage
+    values:
+      - values/resource-server.yaml
+    set:
+      oauth.encryptionKey.secretKeyRef.name: server-key
+      oauth.storage:
+        type: valkey
+        valkey:
+          address: valkey:6379
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_STORAGE_BACKEND
+            value: valkey
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_VALKEY_ADDR
+            value: valkey:6379
+
+  - it: still reads the deprecated oauth.authorizationServer.storage
+    values:
+      - values/resource-server.yaml
+    set:
+      oauth.encryptionKey.secretKeyRef.name: server-key
+      oauth.authorizationServer.storage:
+        type: valkey
+        valkey:
+          address: valkey:6379
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OAUTH_VALKEY_ADDR
+            value: valkey:6379
+
+  - it: refuses storage set in both places
+    values:
+      - values/resource-server.yaml
+    set:
+      oauth.storage.type: memory
+      oauth.authorizationServer.storage.type: valkey
+    asserts:
+      - failedTemplate:
+          errorMessage: "oauth.authorizationServer.storage is deprecated: set oauth.storage only"
 
   - it: storage.valkey.tls false overrides the true default
     values:
