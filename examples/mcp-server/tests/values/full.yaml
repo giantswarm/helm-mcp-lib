@@ -3,6 +3,16 @@ oauth:
     secretKeyRef:
       name: storage-key
       key: key
+  storage:
+    type: valkey
+    valkey:
+      address: valkey.example.svc:6379
+      keyPrefix: "agent-platform:mcp-server:"
+      tls: false
+      username: mcp-server
+      password:
+        secretKeyRef:
+          name: valkey
   resourceServer:
     resource: https://mcp.example.com/mcp
     additionalResources:
@@ -45,13 +55,3 @@ oauth:
       introspection: true
       userinfo: true
       clientConfiguration: true
-    storage:
-      type: valkey
-      valkey:
-        address: valkey.example.svc:6379
-        keyPrefix: "agent-platform:mcp-server:"
-        tls: false
-        username: mcp-server
-        password:
-          secretKeyRef:
-            name: valkey

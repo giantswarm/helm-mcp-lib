@@ -49,6 +49,17 @@ encryptionKey:
   secretKeyRef:
     name: ""
     key: encryption-key
+storage:
+  type: memory
+  valkey:
+    address: ""
+    keyPrefix: ""
+    tls: true
+    username: ""
+    password:
+      secretKeyRef:
+        name: ""
+        key: password
 resourceServer:
   resource: ""
   additionalResources: []
@@ -88,17 +99,6 @@ authorizationServer:
     introspection: false
     userinfo: false
     clientConfiguration: false
-  storage:
-    type: memory
-    valkey:
-      address: ""
-      keyPrefix: ""
-      tls: true
-      username: ""
-      password:
-        secretKeyRef:
-          name: ""
-          key: password
 {{- end -}}
 
 {{/*
@@ -297,10 +297,12 @@ platform's identity contract, and global.domain.
 {{- $env = append $env (dict "name" "OAUTH_ENABLE_CLIENT_CONFIGURATION_ENDPOINT" "value" "true") -}}
 {{- end -}}
 
-{{- $storage := $authorizationServer.storage -}}
+{{- end -}}
+
+{{- $storage := include "helm-mcp-lib.oauth.storage" . | fromJson -}}
 {{- $env = append $env (dict "name" "OAUTH_STORAGE_BACKEND" "value" $storage.type) -}}
 {{- if eq $storage.type "valkey" -}}
-{{- $env = append $env (dict "name" "OAUTH_VALKEY_ADDR" "value" (required "oauth.authorizationServer.storage.valkey.address is required with storage type valkey" $storage.valkey.address)) -}}
+{{- $env = append $env (dict "name" "OAUTH_VALKEY_ADDR" "value" (required "oauth.storage.valkey.address is required with storage type valkey" $storage.valkey.address)) -}}
 {{- with $storage.valkey.keyPrefix -}}
 {{- $env = append $env (dict "name" "OAUTH_VALKEY_KEY_PREFIX" "value" .) -}}
 {{- end -}}
@@ -310,9 +312,8 @@ platform's identity contract, and global.domain.
 {{- end -}}
 {{- with $storage.valkey.password.secretKeyRef -}}
 {{- if .name -}}
-{{- $sources = append $sources (dict "secret" (dict "name" .name "items" (list (dict "key" (required "oauth.authorizationServer.storage.valkey.password.secretKeyRef.key is required with its name" .key) "path" "valkey-password")))) -}}
+{{- $sources = append $sources (dict "secret" (dict "name" .name "items" (list (dict "key" (required "oauth.storage.valkey.password.secretKeyRef.key is required with its name" .key) "path" "valkey-password")))) -}}
 {{- $env = append $env (dict "name" "OAUTH_VALKEY_PASSWORD_FILE" "value" (printf "%s/valkey-password" $directory)) -}}
-{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -398,4 +399,25 @@ type: Opaque
 data:
   {{ $key.key }}: {{ $key.data | quote }}
 {{- end -}}
+{{- end -}}
+
+{{/*
+The OAuth state store, as JSON: oauth.storage over its defaults. It keeps the
+issued tokens and sessions when the authorization server runs, and the
+third-party grants and their connect flows' state either way, so it is
+rendered for a resource server too. oauth.authorizationServer.storage, its
+deprecated place, is read when oauth.storage is not set.
+*/}}
+{{- define "helm-mcp-lib.oauth.storage" -}}
+{{- $oauth := include "helm-mcp-lib.oauth.values" . | fromJson -}}
+{{- $values := .Values.oauth | default dict -}}
+{{- $deprecated := dig "authorizationServer" "storage" nil $values -}}
+{{- if and $deprecated (hasKey $values "storage") -}}
+{{- fail "oauth.authorizationServer.storage is deprecated: set oauth.storage only" -}}
+{{- end -}}
+{{- $storage := $oauth.storage -}}
+{{- with $deprecated -}}
+{{- $storage = mergeOverwrite (deepCopy $oauth.storage) . -}}
+{{- end -}}
+{{- toJson $storage -}}
 {{- end -}}
