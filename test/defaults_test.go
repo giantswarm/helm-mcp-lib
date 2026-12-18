@@ -14,7 +14,7 @@ import (
 
 const library = "../helm/helm-mcp-lib"
 
-// parts maps each schema fragment below schemas/ to the library template that
+// parts maps each root schema fragment to the library template that
 // renders its values merged over the library's defaults. A template written
 // name:key is called with a dict of the root context and that key.
 var parts = map[string]string{
@@ -73,16 +73,7 @@ func TestSchemaDefaultsMatchTheLibrary(t *testing.T) {
 	lib, err := filepath.Abs(library)
 	require.NoError(t, err)
 
-	fragments, err := filepath.Glob(filepath.Join(library, "schemas", "*.schema.json"))
-	require.NoError(t, err)
-	names := make([]string, 0, len(fragments))
-	for _, fragment := range fragments {
-		if filepath.Base(fragment) == "values.schema.json" {
-			continue
-		}
-		names = append(names, filepath.Base(fragment))
-	}
-	require.ElementsMatch(t, slices.Collect(maps.Keys(parts)), names, "every schema fragment needs its values template in parts")
+	require.ElementsMatch(t, slices.Collect(maps.Keys(parts)), rootSchemaFragments(t), "every root schema fragment needs its values template in parts")
 
 	chart := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(chart, "Chart.yaml"), []byte(`apiVersion: v2
