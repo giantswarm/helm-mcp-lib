@@ -61,3 +61,17 @@ image:  # @schema hidden: true
 Helm 3.18.5 and later, Helm 4, and Flux's helm-controller 1.4 and later (Helm
 3.19) validate JSON Schema 2020-12, `unevaluatedProperties` included. Helm 3.18.4
 and earlier ignore the keyword: they accept unknown keys instead of refusing them.
+
+## GitHub user authorization
+
+Charts that manage a person's GitHub App grant can reference
+[`schemas/githubOAuth.schema.json`](../helm/helm-mcp-lib/schemas/githubOAuth.schema.json)
+at `github.oauth`. The library's root schema leaves this integration optional.
+Reference only the supported properties when a component implements one flow.
+
+Use `github.oauth.client.id` and `github.oauth.client.secretKeyRef` for direct
+GitHub App consent. A component with named GitHub providers also uses
+`github.oauth.client.providerName`. Use `github.oauth.tokenExchange` for a
+broker that returns a person's existing GitHub grant. Components decide which
+flows are available and enforce their prerequisites. GitHub App installation
+credentials remain under `github.app`.
