@@ -302,6 +302,23 @@ library's kubelet rule in Cilium.
 {{ include "helm-mcp-lib.networkPolicy" (dict "ctx" . "ingress" $ingress) }}
 ```
 
+`helm-mcp-lib.networkPolicy.egressRule` renders the egress rule that reaches a
+URL the server calls: the namespace of an in-cluster Service host, every address
+for any other host. `defaultPort` is the port of a URL that names none; `http`
+and `https` have their own.
+
+```yaml
+{{- $egress := list -}}
+{{- with .Values.example.url -}}
+{{- $egress = append $egress (include "helm-mcp-lib.networkPolicy.egressRule" (dict "ctx" $ "url" .) | fromJson) -}}
+{{- end -}}
+{{ include "helm-mcp-lib.networkPolicy" (dict "ctx" . "egress" $egress) }}
+```
+
+A host with one or two labels is read as a Service (`<service>` or
+`<service>.<namespace>`), as the pod's resolver does. Write such a host outside the
+cluster as an absolute name, with a trailing dot: `https://example.com.`.
+
 A Kubernetes API server on the control-plane nodes is reached with `toEntities:
 [kube-apiserver]` in the Cilium policy. Unless Cilium runs with
 `policy-cidr-match-mode: nodes`, an `ipBlock` does not match it.
