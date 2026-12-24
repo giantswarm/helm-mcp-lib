@@ -3,7 +3,8 @@ The server's networking.k8s.io/v1 NetworkPolicy while networkPolicy.enabled:
 DNS egress to the cluster's resolvers, then networkPolicy.ingress and
 networkPolicy.egress as written, each item a NetworkPolicyIngressRule or
 NetworkPolicyEgressRule. Call with the root context or a dict holding ctx
-and optional ingress and egress lists appended to the corresponding values.
+and optional ingress and egress lists appended to the corresponding values,
+without the rules the values already list.
 */}}
 {{- define "helm-mcp-lib.networkPolicy" -}}
 {{- $root := . -}}
@@ -28,7 +29,7 @@ spec:
   policyTypes:
     - Ingress
     - Egress
-  {{- with concat ($policy.ingress | default list) ($add.ingress | default list) }}
+  {{- with concat ($policy.ingress | default list) ($add.ingress | default list) | uniq }}
   ingress:
     {{- toYaml . | nindent 4 }}
   {{- else }}
@@ -56,7 +57,7 @@ spec:
           protocol: UDP
         - port: 1053
           protocol: TCP
-    {{- with concat ($policy.egress | default list) ($add.egress | default list) }}
+    {{- with concat ($policy.egress | default list) ($add.egress | default list) | uniq }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 {{- end -}}
@@ -109,6 +110,47 @@ egress: []
 
 {{- define "helm-mcp-lib.networkPolicy.values" -}}
 {{- toJson (mergeOverwrite (include "helm-mcp-lib.networkPolicy.defaults" . | fromYaml) (.Values.networkPolicy | default dict)) -}}
+{{- end -}}
+
+{{/*
+The NetworkPolicyEgressRule, as JSON, that reaches the endpoint of a URL the
+server calls, for the egress list of helm-mcp-lib.networkPolicy. Call with a
+dict:
+
+  ctx          the root context
+  url          the endpoint, a URL or host[:port]
+  defaultPort  the port of a url that names none; optional for http (80) and
+               https (443)
+
+The rule selects the namespace of a Service host, as the pod's resolver
+completes the name: <service> (the release's namespace), <service>.<namespace>
+or <service>.<namespace>.svc[...]. Any other host is every address, since a
+NetworkPolicy matches no host names. A host outside the cluster with one or two
+labels is written as an absolute name, with a trailing dot (example.com.).
+*/}}
+{{- define "helm-mcp-lib.networkPolicy.egressRule" -}}
+{{- $url := urlParse (ternary .url (printf "//%s" .url) (contains "://" .url)) -}}
+{{- $port := regexFind ":[0-9]+$" $url.host | trimPrefix ":" -}}
+{{- $host := regexReplaceAll ":[0-9]+$" $url.host "" -}}
+{{- if not $port -}}
+{{- $port = .defaultPort | default (get (dict "http" 80 "https" 443) $url.scheme) -}}
+{{- end -}}
+{{- if or (not $host) (not $port) -}}
+{{- fail (printf "helm-mcp-lib.networkPolicy.egressRule: %q needs a host and a port" .url) -}}
+{{- end -}}
+{{- $labels := splitList "." $host -}}
+{{- $namespace := "" -}}
+{{- if hasPrefix "[" $host -}}
+{{- else if eq (len $labels) 1 -}}
+{{- $namespace = .ctx.Release.Namespace -}}
+{{- else if or (eq (len $labels) 2) (eq (index $labels 2) "svc") -}}
+{{- $namespace = index $labels 1 -}}
+{{- end -}}
+{{- $peer := dict "ipBlock" (dict "cidr" "0.0.0.0/0") -}}
+{{- if $namespace -}}
+{{- $peer = dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $namespace)) -}}
+{{- end -}}
+{{- toJson (dict "to" (list $peer) "ports" (list (dict "port" (int $port) "protocol" "TCP"))) -}}
 {{- end -}}
 
 {{/*
